@@ -1,0 +1,1095 @@
+"use strict";
+
+const icons = {
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  down: '<path d="m6 9 6 6 6-6"/>',
+  right: '<path d="m9 6 6 6-6 6"/>',
+  left: '<path d="m15 6-6 6 6 6"/>',
+  check: '<path d="m5 12 4 4L19 6"/>',
+  search: '<circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/>',
+  list: '<path d="M3 6h2m4 0h12M3 12h2m4 0h12M3 18h2m4 0h12"/>',
+  grid: '<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/>',
+  shelf: '<path d="M3 20h18M5 20V5h4v15M9 7h4v13m1 0 2.5-14 4 1-2.3 13"/>',
+  bookmark: '<path d="M6 20V5a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v15l-6-4z"/>',
+  close: '<path d="m6 6 12 12M18 6 6 18"/>',
+  edit: '<path d="m5 15 10-10a2.1 2.1 0 0 1 3 3L8 18l-4 1zM13.5 6.5l4 4"/>',
+  height: '<path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4"/>',
+};
+const pages = { shelf: "내 책장", library: "읽은 책 목록", quotes: "저장한 문장" };
+const heightRange = { min: 80, max: 108, standard: 100 };
+const propCategories = {
+  all: "전체",
+  plants: "식물·화병",
+  home: "생활소품",
+  ornaments: "액자·장식",
+  fragrance: "향·캔들",
+  miniatures: "미니어처",
+};
+const propSheets = [
+  { sprite: "base", columns: 4, rows: 2, items: [
+    ["boxes", "흰 상자", 50, 13, "home"],
+    ["frame", "작은 액자", 59, 11, "ornaments"],
+    ["candles", "촛대", 49, 8, "fragrance"],
+    ["succulent", "다육 화분", 55, 8, "plants"],
+    ["sphere", "검은 구", 55, 20, "ornaments"],
+    ["pothos", "늘어지는 화분", 67, 18, "plants"],
+    ["bowl", "토기 볼", 44, 31, "home"],
+    ["round-boxes", "원형 상자", 64, 16, "home"],
+  ] },
+  { sprite: "extras", columns: 2, rows: 1, items: [
+    ["cup", "금속 컵", 44, 15, "home"],
+    ["jar", "뚜껑 단지", 51, 15, "home"],
+  ] },
+  { sprite: "decor", columns: 4, rows: 2, items: [
+    ["clock", "탁상시계", 56, 9, "ornaments"],
+    ["globe", "지구본", 62, 9, "miniatures"],
+    ["tower", "에펠탑 모형", 54, 9, "miniatures"],
+    ["rattan", "라탄병", 57, 9, "plants"],
+    ["diffuser", "디퓨저", 54, 9, "fragrance"],
+    ["deer", "사슴 장식", 64, 9, "miniatures"],
+    ["teal-vase", "유리 화병", 53, 9, "plants"],
+    ["ceramic-pair", "세라믹 오브제", 63, 9, "ornaments"],
+  ] },
+  { sprite: "objects", columns: 2, rows: 2, items: [
+    ["flower-pitcher", "꽃 주전자", 63, 8, "plants"],
+    ["bear", "곰 피규어", 60, 8, "miniatures"],
+    ["plane", "나무 비행기", 64, 23, "miniatures"],
+    ["perfume", "향수병", 54, 23, "fragrance"],
+  ] },
+  { sprite: "figures", columns: 2, rows: 2, items: [
+    ["librarian", "책 읽는 사서", 67, 13, "miniatures"],
+    ["explorer", "숲 탐험가", 67, 13, "miniatures"],
+    ["fox", "우비 입은 여우", 67, 13, "miniatures"],
+    ["astronaut", "우주비행사", 67, 13, "miniatures"],
+  ] },
+];
+const decorations = propSheets.flatMap(({ sprite, columns, rows, items }) => items.map(([id, label, width, ground, category], index) => ({
+  id, label, width, ground, category, sprite,
+  x: (index % columns) * 100 / (columns - 1),
+  y: rows > 1 ? Math.floor(index / columns) * 100 / (rows - 1) : 0,
+})));
+const rows = [
+  { y: 47, floor: 320, divider: [398, 414] },
+  { y: 341, floor: 585, divider: [666, 688] },
+  { y: 610, floor: 845, divider: [397, 416] },
+  { y: 868, floor: 1105, divider: [666, 688] },
+  { y: 1128, floor: 1361, divider: [398, 416] },
+];
+const roomRows = [
+  { y: 152.26, floor: 249, divider: [154.3, 159.29] },
+  { y: 255.66, floor: 352.4, divider: [241.81, 246.8] },
+  { y: 359.06, floor: 455.8, divider: [154.3, 159.29] },
+  { y: 462.46, floor: 559.2, divider: [241.81, 246.8] },
+  { y: 565.86, floor: 662.61, divider: [154.3, 159.29] },
+];
+const cubbies = [
+  { target: 5, limit: 5, propLimit: 1, side: "left", props: [] },
+  { target: 5, limit: 7, propLimit: 2, side: "right", props: ["boxes"] },
+  { target: 3, limit: 7, propLimit: 2, side: "left", props: ["frame", "candles"] },
+  { target: 0, limit: 5, propLimit: 1, side: "left", props: ["succulent"] },
+  { target: 0, limit: 5, propLimit: 1, side: "left", props: ["sphere"] },
+  { target: 4, limit: 8, propLimit: 2, side: "left", props: ["succulent", "cup"] },
+  { target: 0, limit: 7, propLimit: 2, side: "right", props: ["jar", "bowl"] },
+  { target: 0, limit: 5, propLimit: 1, side: "left", props: ["pothos"] },
+  { target: 0, limit: 5, propLimit: 1, side: "right", props: ["cup"] },
+  { target: 0, limit: 7, propLimit: 2, side: "left", props: ["round-boxes"] },
+];
+
+const key = "oak-bookshelf.v1";
+const localCatalogServer = location.hostname === "127.0.0.1" && location.port === "4178";
+const main = document.querySelector("#main");
+const heading = document.querySelector("#heading");
+const actions = document.querySelector("#header-actions");
+const sheet = document.querySelector("#sheet");
+const sheetContent = document.querySelector("#sheet-content");
+const toast = document.querySelector("#toast");
+let state = getState();
+let current = "shelf";
+let selection = "";
+let detailReturn = "library";
+let query = "";
+let sort = "new";
+let menuOpen = false;
+let propCategory = "all";
+let sheetOpener;
+let toastTimer;
+
+function getState() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(key));
+    if (Array.isArray(saved?.books) && Array.isArray(saved?.quotes)) return saved;
+  } catch {}
+  return { books: structuredClone(initialBooks), quotes: [], arrangement: {}, layout: "covers" };
+}
+
+function commit(update) {
+  const next = getState();
+  update(next);
+  try {
+    localStorage.setItem(key, JSON.stringify(next));
+    state = next;
+    return true;
+  } catch {
+    notify("저장 공간을 확인한 후 다시 시도해 주세요.");
+    return false;
+  }
+}
+
+function notify(message) {
+  clearTimeout(toastTimer);
+  toast.textContent = message;
+  toastTimer = setTimeout(() => { toast.textContent = ""; }, 2800);
+}
+
+function html(text = "") {
+  return String(text ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  })[char]);
+}
+
+function icon(name) {
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]}</svg>`;
+}
+
+function bookById(id) { return state.books.find(book => book.id === id); }
+
+function renderHeader() {
+  const stats = current === "shelf" ? "칸을 누르면 소품을 바꿀 수 있어요"
+    : current === "quotes" ? `${state.quotes.length}개의 문장` : "";
+  if (current === "detail") {
+    heading.innerHTML = `<button class="icon-button detail-back" type="button" data-action="back" aria-label="이전 화면">${icon("left")}</button>`;
+    actions.innerHTML = `<button class="icon-button detail-edit" type="button" data-action="edit-book" data-id="${selection}" aria-label="책 정보 수정" title="책 정보 수정">${icon("edit")}</button>`;
+    return;
+  }
+  heading.innerHTML = `<h1><button class="menu-trigger" type="button" data-action="menu" aria-controls="page-menu" aria-expanded="${menuOpen}">${current === "library" ? "읽은 책" : pages[current]}${icon("down")}</button></h1>
+    <nav class="menu" id="page-menu" aria-label="화면 이동" ${menuOpen ? "" : "hidden"}>
+      ${Object.entries(pages).map(([view, label]) => `<button type="button" data-action="go" data-view="${view}" ${current === view ? 'aria-current="page"' : ""}>${label}${current === view ? icon("check") : ""}</button>`).join("")}
+      ${current === "shelf" ? `<button class="menu-setting" type="button" data-action="height">책장 높이 ${icon("height")}</button>` : ""}
+      ${localCatalogServer ? "" : `<a class="menu-setting" href="../index.html">미니앱 모음 ${icon("right")}</a>`}
+    </nav>
+    ${stats ? `<p>${stats}</p>` : ""}`;
+  actions.innerHTML = current === "quotes"
+    ? `<button class="icon-button header-add" type="button" data-action="new-quote" aria-label="문장 추가" title="문장 추가">${icon("plus")}</button>`
+    : `<button class="icon-button header-add" type="button" data-action="edit-book" aria-label="책 추가" title="책 추가">${icon("plus")}</button>`;
+}
+
+function navigate(view, id = "") {
+  if (view === "detail" && current !== "detail") detailReturn = current;
+  current = view;
+  selection = id;
+  menuOpen = false;
+  query = "";
+  render();
+  window.scrollTo(0, 0);
+  main.focus({ preventScroll: true });
+}
+
+function propArt(prop) {
+  return `<span class="prop-art" data-sprite="${prop.sprite}" aria-hidden="true" style="--prop-x:${prop.x}%;--prop-y:${prop.y}%;--prop-size:${prop.width}cqh;--prop-drop:${prop.ground}%"></span>`;
+}
+
+function setupFor(id, index, caseNumber) {
+  const defaults = cubbies[index];
+  return state.arrangement?.[id] || { side: defaults.side, props: caseNumber === 0 ? defaults.props : [] };
+}
+
+function spine(book) {
+  const height = Math.max(62, Math.min(83, (book.h || 225) * .32));
+  const ratio = Math.max(.16, Math.min(.39, (book.spineRatio || .21) * 1.3));
+  return `<button type="button" class="spine-button" data-action="preview-book" data-id="${book.id}" aria-label="${html(book.title)}" ${book.spine ? "data-illustrated" : ""}
+    style="--spine-height:${height}cqh;--spine-width:${height * ratio}cqh;--spine-color:${book.spineColor};--spine-ink:${book.spineInk}">
+    ${book.spine ? `<img class="spine-graphic" src="${html(book.spine)}" alt="" decoding="async">` : ""}
+    <span class="spine-title" aria-hidden="true">${html(book.shortTitle || book.title)}</span>
+  </button>`;
+}
+
+function makeCabinet(caseNumber) {
+  return cubbies.map((cubby, index) => {
+      const id = `${caseNumber}-${index}`;
+      const configuration = setupFor(id, index, caseNumber);
+      const room = Math.max(1, cubby.limit - configuration.props.length * 2);
+      return { id, configuration, room, books: [] };
+  });
+}
+
+function lineup() {
+  const result = [makeCabinet(0)];
+  const queue = [];
+  for (const book of state.books) {
+    const placement = state.placements?.[book.id];
+    const [caseNumber, index] = (placement || "").split("-").map(Number);
+    if (placement && cubbies[index]) {
+      while (result.length <= caseNumber) result.push(makeCabinet(result.length));
+      const slot = result[caseNumber][index];
+      if (slot.books.length < slot.room) {
+        slot.books.push(book);
+        continue;
+      }
+    }
+    queue.push(book);
+  }
+  let cursor = 0;
+  const fill = (slot, limit = slot.room) => {
+    const count = Math.max(0, Math.min(limit, slot.room) - slot.books.length);
+    const additions = queue.slice(cursor, cursor + count);
+    slot.books.push(...additions);
+    cursor += additions.length;
+  };
+  result[0].forEach((slot, index) => fill(slot, cubbies[index].target));
+  result.forEach(slots => slots.forEach(slot => fill(slot)));
+  while (cursor < queue.length) {
+    const slots = makeCabinet(result.length);
+    slots.forEach(slot => fill(slot));
+    result.push(slots);
+  }
+  return result;
+}
+
+function shelfHeight() {
+  return Math.min(heightRange.max, Math.max(heightRange.min, Number(state.height) || heightRange.standard));
+}
+
+function cabinet(slots, caseNumber) {
+  const room = caseNumber === 0;
+  const scale = shelfHeight() / 100;
+  const roomClass = room ? ` shelf-scene--room${scale === 1 ? "" : " has-height-change"}` : "";
+  return `<div class="shelf-scene${roomClass}" style="--room-scale:${scale}" aria-label="${caseNumber + 1}번 원목 책장">
+    <img src="assets/${room ? "reading-room" : "oak-bookcase"}.webp" alt="${room ? "의자와 벽 액자, 큰 화분이 놓인 원목 책장" : ""}" fetchpriority="${room ? "high" : "auto"}">
+    ${room ? '<span class="room-wall-patch" aria-hidden="true"></span>' : ""}
+    <div class="cabinet-layer">
+    ${room ? '<img class="room-cabinet-only" src="assets/reading-room.webp" alt="">' : ""}
+    ${slots.map((slot, index) => {
+      const rowIndex = Math.floor(index / 2);
+      const row = (room ? roomRows : rows)[rowIndex];
+      const right = index % 2 === 1;
+      const padding = room ? 2 : 5;
+      const from = right ? row.divider[1] + padding : room ? 66.79 : 139;
+      const to = right ? room ? 334.31 : 943 : row.divider[0] - padding;
+      const label = `${rowIndex + 1}단 ${right ? "오른쪽" : "왼쪽"} 칸`;
+      const x = room ? 3.9 : 10.86;
+      const y = room ? 8.44 : 14.48;
+      const pos = `left:${from / x}%;width:${(to - from) / x}%;top:${row.y / y}%;height:${(row.floor - row.y) / y}%`;
+      const props = slot.configuration.props.map(id => decorations.find(item => item.id === id)).filter(Boolean);
+      return `<div class="cubby${slot.configuration.side === "right" ? " reverse" : ""}" style="${pos}" data-cubby="${slot.id}">
+        <button class="cubby-control" type="button" data-action="decorate" data-id="${slot.id}" aria-label="${label} 꾸미기"></button>
+        <div class="cubby-books">${slot.books.map(spine).join("")}</div>
+        <div class="cubby-props">${props.map(propArt).join("")}</div>
+      </div>`;
+    }).join("")}
+    </div>
+  </div>`;
+}
+
+function shelfView() {
+  return lineup().map(cabinet).join("");
+}
+
+function cover(book) {
+  return `<span class="book-cover" style="--cover-color:${book.spineColor};--cover-ink:${book.spineInk}" aria-hidden="true">
+    <span class="cover-label">${html(book.title)}</span>
+    ${book.cover ? `<img src="${html(book.cover)}" alt="" loading="lazy" decoding="async">` : ""}
+  </span>`;
+}
+
+function searchBox(placeholder) {
+  return `<label class="search-box">${icon("search")}<input type="search" placeholder="${placeholder}" aria-label="${placeholder}" data-search value="${html(query)}" autocomplete="off"></label>`;
+}
+
+function includesQuery(...fields) {
+  const needle = query.trim().toLocaleLowerCase("ko");
+  return fields.filter(Boolean).join(" ").toLocaleLowerCase("ko").includes(needle);
+}
+
+function bookResults() {
+  const books = state.books.filter(book => includesQuery(book.title, book.author, book.publisher));
+  if (sort === "title") books.sort((a, b) => a.title.localeCompare(b.title, "ko"));
+  else if (sort === "author") books.sort((a, b) => a.author.localeCompare(b.author, "ko"));
+  else books.reverse();
+  if (!books.length) return `<p class="empty">${query ? "검색 결과가 없어요." : "책을 추가해 첫 독서 기록을 남겨 보세요."}</p>`;
+  const layout = state.layout === "rows" ? "rows" : "gallery";
+  return `<div class="book-${layout}">${books.map(book => `<button type="button" class="book-button" data-action="detail" data-id="${book.id}">
+    ${cover(book)}<span class="book-copy"><strong>${html(book.title)}</strong><small>${html(book.author)}</small>
+      ${layout === "rows" ? `<small class="book-publishing">${html([book.publisher, book.pub?.slice(0, 4)].filter(Boolean).join(" · "))}</small>` : ""}</span>
+    ${layout === "rows" ? icon("right") : ""}
+  </button>`).join("")}</div>`;
+}
+
+function libraryView() {
+  return `${searchBox("제목, 저자, 출판사 검색")}
+    <div class="list-controls">
+      <select id="sort" aria-label="도서 정렬">
+        ${[["new","최신순"],["title","제목순"],["author","저자순"]].map(([value, label]) =>
+          `<option value="${value}" ${sort === value ? "selected" : ""}>${label}</option>`).join("")}
+      </select>
+      <div class="view-switch catalog-switch" role="group" aria-label="도서 보기 방식">
+        <button type="button" data-action="layout" data-value="covers" aria-label="표지" title="표지 보기" aria-pressed="${state.layout !== "rows"}">${icon("grid")}</button>
+        <button type="button" data-action="layout" data-value="rows" aria-label="목록" title="목록 보기" aria-pressed="${state.layout === "rows"}">${icon("list")}</button>
+      </div>
+    </div>
+    <div id="results">${bookResults()}</div>`;
+}
+
+function bookMeta(book) {
+  const description = [book.publisher, book.pub?.slice(0, 4), book.pages ? `${book.pages.toLocaleString("ko-KR")}쪽` : ""].filter(Boolean).join(" · ");
+  return `<div class="detail-meta">
+    ${book.author ? `<p>${html(book.author)}</p>` : ""}${description ? `<p>${html(description)}</p>` : ""}
+  </div>`;
+}
+
+function quoteCard(quote, showBook) {
+  const book = bookById(quote.bookId);
+  const location = quote.page ? `${quote.page}쪽` : "";
+  return `<article class="quote-card">
+    <span class="quote-mark" aria-hidden="true">“</span>
+    <blockquote>${html(quote.text)}</blockquote>
+    <footer>
+      ${showBook && book ? `<button class="plain-button quote-book" type="button" data-action="detail" data-id="${book.id}">${html(book.title)}${location ? ` · ${location}` : ""}</button>` : `<p>${location}</p>`}
+      <button class="icon-button" type="button" data-action="edit-quote" data-id="${quote.id}" aria-label="문장 수정">${icon("edit")}</button>
+    </footer>
+  </article>`;
+}
+
+function quoteResults() {
+  const quotes = state.quotes.filter(quote => {
+    const book = bookById(quote.bookId);
+    return includesQuery(quote.text, book?.title, book?.author);
+  });
+  if (!quotes.length) return query ? '<p class="empty">검색 결과가 없어요.</p>' : `<div class="quote-empty">
+    ${icon("bookmark")}<h2>아직 저장한 문장이 없어요</h2><p>책을 열어 마음에 남은 문장을 적어 보세요.</p>
+    <button class="primary-button" type="button" data-action="go" data-view="library">읽은 책 보기</button>
+  </div>`;
+  return `<div class="quote-list">${quotes.map(quote => quoteCard(quote, true)).join("")}</div>`;
+}
+
+function bookDate(date) {
+  return date ? `<time datetime="${html(date)}">${html(date.replaceAll("-", ". "))}</time>` : '<span class="date-unset">미기록</span>';
+}
+
+function readingStatus(read, total) {
+  return read === total ? "완독했어요" : read > 0 ? "읽는 중" : "읽기 전";
+}
+
+function detailView() {
+  const book = bookById(selection);
+  if (!book) return '<p class="empty">이 책을 찾을 수 없어요.</p>';
+  const quotes = state.quotes.filter(quote => quote.bookId === book.id);
+  const pages = Number(book.pages) || 0;
+  const read = Math.min(pages, Math.max(0, book.readPages ?? pages));
+  const percent = pages ? Math.round(read / pages * 100) : 0;
+  const publication = [book.publisher, book.pub?.slice(0, 4)].filter(Boolean).join(" · ");
+  const facts = [
+    ["출간일", book.pub?.replaceAll("-", ". ")], ["쪽수", pages ? `${pages.toLocaleString("ko-KR")}쪽` : ""],
+    ["판형", book.w && book.h ? `${book.w}×${book.h} mm` : ""],
+  ].filter(([, value]) => value);
+  return `<div class="detail-hero">
+    ${cover(book)}<div>${publication ? `<p class="detail-publication">${html(publication)}</p>` : ""}
+      <h1>${html(book.title)}</h1><p class="detail-author">${html(book.author)}</p></div>
+  </div>
+  ${facts.length ? `<dl class="detail-facts">${facts.map(([key, value]) => `<div><dt>${key}</dt><dd>${html(value)}</dd></div>`).join("")}</dl>` : ""}
+  ${pages ? `<section class="detail-progress" aria-labelledby="progress-heading" data-pages="${pages}">
+    <div class="section-top"><h2 id="progress-heading">읽기</h2><span data-progress-status>${readingStatus(read, pages)}</span></div>
+    <div class="progress-totals"><strong data-progress-percent>${percent}%</strong><span data-progress-count>${read} / ${pages}쪽</span></div>
+    <input class="progress-track" type="range" aria-label="읽은 쪽수 조절" min="0" max="${pages}" value="${read}" style="--progress:${percent}%">
+    <label class="progress-page">읽은 쪽 <input type="number" min="0" max="${pages}" value="${read}"></label>
+  </section>` : ""}
+  <dl class="reading-dates" aria-label="독서 기간">
+    <div><dt>읽기 시작</dt><dd data-reading-start>${bookDate(book.startedOn)}</dd></div>
+    <div><dt>완독</dt><dd data-reading-finish>${bookDate(book.finishedOn)}</dd></div>
+  </dl>
+  <section class="detail-quotes" aria-labelledby="detail-quote-heading">
+    <div class="section-top"><h2 id="detail-quote-heading">인상적인 문장</h2><span>${quotes.length}개</span></div>
+    ${quotes.length ? `<div class="quote-list">${quotes.map(quote => quoteCard(quote, false)).join("")}</div>` : ""}
+    <form class="form inline-quote" data-form="quote">
+      <input type="hidden" name="bookId" value="${book.id}">
+      <textarea name="text" aria-label="새 문장" maxlength="1000" placeholder="새 문장 옮겨 적기" required rows="3"></textarea>
+      <div class="form-footer">
+        <input name="page" type="number" min="1" max="99999" placeholder="쪽수" aria-label="쪽수">
+        <button class="plain-button quote-save" type="submit" disabled>저장 ${icon("check")}</button>
+      </div><p class="form-error" role="alert" hidden></p>
+    </form>
+  </section>`;
+}
+
+function render() {
+  renderHeader();
+  main.dataset.view = current;
+  main.innerHTML = {
+    shelf: shelfView,
+    library: libraryView,
+    detail: detailView,
+    quotes: () => `${searchBox("문장, 책 제목, 저자로 찾기")}<div id="results" class="quotes-main">${quoteResults()}</div>`,
+  }[current]();
+}
+
+function showSheet(title, body, focusSelector = "") {
+  if (!sheet.open) sheetOpener = document.activeElement;
+  sheetContent.innerHTML = `<div class="sheet-top"><h2 id="sheet-title">${html(title)}</h2>
+    <button class="icon-button" type="button" aria-label="닫기" data-action="close" autofocus>${icon("close")}</button></div>${body}`;
+  if (!sheet.open) sheet.showModal();
+  const focus = sheetContent.querySelector(focusSelector || "[autofocus]");
+  focus?.focus({ preventScroll: true });
+  sheet.scrollTop = 0;
+}
+
+function previewBook(id) {
+  const book = bookById(id);
+  if (!book) return;
+  showSheet(book.title, `<div class="preview-hero">${cover(book)}<div>${bookMeta(book)}
+    <div class="detail-actions"><button class="primary-button" type="button" data-action="detail" data-id="${book.id}">책 상세</button></div>
+  </div></div>`);
+}
+
+function decorationSheet(id, focusSelector = "") {
+  const [caseNumber, index] = id.split("-").map(Number);
+  const item = cubbies[index];
+  const slot = lineup()[caseNumber]?.[index];
+  if (!item || !slot) return;
+  const setup = slot.configuration;
+  const label = `${Math.floor(index / 2) + 1}단 ${index % 2 ? "오른쪽" : "왼쪽"} 칸`;
+  const limit = item.propLimit;
+  const canPlace = slot.books.length < slot.room && state.books.length > slot.books.length;
+  const choices = propCategory === "all" ? decorations : decorations.filter(prop => prop.category === propCategory);
+  showSheet(label, `<p class="sheet-copy">소품을 눌러 놓거나 빼세요. 이 칸에는 ${limit}개까지 놓을 수 있어요.</p>
+    <div class="cubby-summary"><output>책 ${slot.books.length}권 / 최대 ${slot.room}권</output>
+      <button type="button" class="secondary-button" data-action="place-book" data-id="${id}" ${canPlace ? "" : "disabled"}>책 더 꽂기</button></div>
+    <div class="decoration-segment" role="group" aria-label="책을 꽂는 방향">
+      ${["left","right"].map(side => `<button type="button" class="secondary-button" data-action="side" data-id="${id}" data-value="${side}" aria-pressed="${setup.side === side}">책 ${side === "left" ? "왼쪽" : "오른쪽"}</button>`).join("")}
+    </div>
+    <div class="prop-categories view-switch" role="group" aria-label="꾸미기 종류">
+      ${Object.entries(propCategories).map(([value, text]) => `<button type="button" data-action="prop-category" data-id="${id}" data-value="${value}" aria-pressed="${propCategory === value}">${text}</button>`).join("")}
+    </div>
+    <div class="prop-grid" role="group" aria-label="책장 소품">${choices.map(prop => {
+      const placed = setup.props.includes(prop.id);
+      return `<button type="button" class="prop-choice" data-action="prop" data-id="${id}" data-value="${prop.id}" aria-pressed="${placed}" ${!placed && setup.props.length >= limit ? "disabled" : ""}>${propArt(prop)}<span>${prop.label}</span></button>`;
+    }).join("")}</div>
+    <div class="form-footer"><button type="button" class="plain-button" data-action="clear-props" data-id="${id}" ${setup.props.length ? "" : "disabled"}>소품 비우기</button>
+    <button type="button" class="primary-button" data-action="close">완료</button></div>`, focusSelector);
+}
+
+function placeBookSheet(id) {
+  const [caseNumber, index] = id.split("-").map(Number);
+  const slot = lineup()[caseNumber]?.[index];
+  if (!slot || slot.books.length >= slot.room) return;
+  const options = state.books.filter(book => !slot.books.some(item => item.id === book.id));
+  if (!options.length) return;
+  showSheet("이 칸에 책 꽂기", `<form class="form" data-form="place" data-id="${id}">
+    <label>옮길 책<select name="bookId">${options.map(book => `<option value="${book.id}">${html(book.title)}</option>`).join("")}</select></label>
+    <p class="form-error" role="alert" hidden></p>
+    <div class="form-footer"><button type="button" class="secondary-button" data-action="decorate" data-id="${id}">돌아가기</button>
+    <button type="submit" class="primary-button">이 칸에 꽂기</button></div>
+  </form>`);
+}
+
+function savePlacement(form) {
+  const { id } = form.dataset;
+  const [caseNumber, index] = id.split("-").map(Number);
+  const bookId = new FormData(form).get("bookId");
+  const slot = lineup()[caseNumber]?.[index];
+  if (!bookById(bookId) || !slot || slot.books.length >= slot.room) return issue(form, "이 칸에 남은 자리를 다시 확인해 주세요.");
+  if (!commit(next => {
+    next.placements ||= {};
+    next.placements[bookId] = id;
+    for (const book of slot.books) next.placements[book.id] = id;
+  })) return;
+  render();
+  decorationSheet(id);
+}
+
+function applyShelfHeight(value) {
+  document.querySelectorAll(".shelf-scene").forEach(scene => {
+    scene.style.setProperty("--room-scale", value / 100);
+    if (scene.classList.contains("shelf-scene--room")) scene.classList.toggle("has-height-change", value !== heightRange.standard);
+  });
+}
+
+function editHeight() {
+  const value = shelfHeight();
+  showSheet("책장 높이", `<form class="form" data-form="height">
+    <div class="height-controls"><label for="height-value">높이 <output for="height-value" id="height-output">${value}%</output></label>
+    <input id="height-value" name="height" type="range" min="${heightRange.min}" max="${heightRange.max}" value="${value}"></div>
+    <p class="form-error" role="alert" hidden></p>
+    <div class="form-footer"><button class="secondary-button" type="button" data-action="reset-height">기본 높이</button>
+    <button class="primary-button" type="submit">저장</button></div>
+  </form>`);
+}
+
+function editBook(id) {
+  const book = bookById(id);
+  const mode = book ? "manual" : "search";
+  showSheet(book ? "책 정보 수정" : "책 추가", `<form class="form" data-form="book" data-id="${book?.id || ""}">
+    <div class="book-tabs" role="tablist" aria-label="책 추가 방법">
+      ${[["search","찾기"], ["manual","직접 입력"]].map(([value, label]) =>
+        `<button id="book-tab-${value}" type="button" role="tab" aria-controls="book-panel-${value}" aria-selected="${mode === value}" tabindex="${mode === value ? 0 : -1}" data-action="book-mode" data-value="${value}">${label}</button>`).join("")}
+    </div>
+    <div class="book-panel" id="book-panel-search" role="tabpanel" aria-labelledby="book-tab-search" ${mode === "search" ? "" : "hidden"}>
+    <label for="aladin-item">${localCatalogServer ? "알라딘에서 책 찾기" : "책 찾기"} <span class="optional">선택</span></label>
+    <div class="import-row"><input id="aladin-item" type="search" placeholder="${localCatalogServer ? "책 제목 또는 알라딘 상품 링크" : "책 제목 검색"}" value="${localCatalogServer ? html(book?.aladin) : ""}">
+      <button class="secondary-button" type="button" data-action="import">찾기</button></div>
+    <p class="field-hint" id="import-feedback" role="status">${localCatalogServer ? "제목으로 검색해 판본을 고르면 표지와 책등을 가져와요." : "기본 도서 목록과 Open Library에서 제목을 찾을 수 있어요."}</p>
+    <div id="lookup-results" class="lookup-results book-rows" hidden></div>
+    </div>
+    <div class="book-panel" id="book-panel-manual" role="tabpanel" aria-labelledby="book-tab-manual" ${mode === "manual" ? "" : "hidden"}>
+    <input type="hidden" name="aladin" value="${html(book?.aladin)}">
+    <p class="field-hint" id="import-confirmation" role="status" hidden></p>
+    <label>책 제목<input name="title" required maxlength="120" value="${html(book?.title)}"></label>
+    <label>저자<input name="author" maxlength="100" value="${html(book?.author)}"></label>
+    <div class="form-row">
+      <label>출판사<input name="publisher" maxlength="80" value="${html(book?.publisher)}"></label>
+      <label>전체 쪽수<input name="pages" type="number" min="1" max="99999" value="${book?.pages || ""}"></label>
+    </div>
+    <div class="form-row reading-date-fields">
+      <label>읽기 시작일<input name="startedOn" type="date" value="${html(book?.startedOn)}"></label>
+      <label>완독일<input name="finishedOn" type="date" value="${html(book?.finishedOn)}"></label>
+    </div>
+    <div class="form-row">
+      <label><span>앞표지 사진 <span class="optional">선택</span></span><input name="cover" type="file" accept="image/jpeg,image/png,image/webp,image/avif"></label>
+      <label><span>책등 사진 <span class="optional">선택</span></span><input name="spine" type="file" accept="image/jpeg,image/png,image/webp,image/avif"></label>
+    </div>
+    <p class="form-error" role="alert" hidden></p>
+    <div class="form-footer">
+      ${book ? `<button class="plain-button danger" type="button" data-action="confirm-book" data-id="${book.id}">책 삭제</button>` : ""}
+      <button class="primary-button" type="submit">${book ? "저장" : "책장에 추가"}</button>
+    </div>
+    </div>
+  </form>`);
+}
+
+function switchBookMode(form, mode) {
+  form.querySelectorAll("[role=tab][data-action=book-mode]").forEach(tab => {
+    const active = tab.dataset.value === mode;
+    tab.setAttribute("aria-selected", active);
+    tab.tabIndex = active ? 0 : -1;
+    form.querySelector(`#${tab.getAttribute("aria-controls")}`).hidden = !active;
+    if (active) tab.focus({ preventScroll: true });
+  });
+}
+
+function editQuote(id, bookId) {
+  const quote = state.quotes.find(item => item.id === id);
+  if (!state.books.length) {
+    showSheet("문장 추가", `<p class="sheet-copy">문장을 남길 책을 먼저 추가해 주세요.</p>
+      <div class="form-footer"><button class="primary-button" type="button" data-action="edit-book">책 추가</button></div>`);
+    return;
+  }
+  const book = bookById(quote?.bookId || bookId);
+  showSheet(quote ? "문장 수정" : "문장 추가", `<form class="form" data-form="quote" data-id="${quote?.id || ""}">
+    <div class="quote-book-picker">
+      <label for="quote-book-search">책</label>
+      <input id="quote-book-search" type="search" role="combobox" aria-autocomplete="list" aria-controls="quote-book-results" aria-expanded="false" placeholder="책 제목이나 저자 검색" autocomplete="off" value="${html(book?.title)}">
+      <input type="hidden" name="bookId" value="${html(book?.id)}">
+      <div id="quote-book-results" class="quote-book-results" role="listbox" aria-label="추천 도서" hidden></div>
+      <p id="quote-book-no-results" class="field-hint" role="status" hidden>검색에 맞는 책이 없어요.</p>
+    </div>
+    <label><span id="quote-label">문장</span><textarea name="text" aria-labelledby="quote-label" required rows="4" maxlength="1000" placeholder="기억하고 싶은 문장을 적어 보세요.">${html(quote?.text)}</textarea></label>
+    <label><span>쪽수 <span class="optional">선택</span></span><input name="page" type="number" min="1" max="99999" value="${quote?.page || ""}"></label>
+    <p class="form-error" role="alert" hidden></p>
+    <div class="form-footer">${quote ? `<button class="plain-button danger" type="button" data-action="confirm-quote" data-id="${quote.id}">문장 삭제</button>` : ""}
+      <button class="primary-button" type="submit">저장</button></div>
+  </form>`);
+}
+
+function toggleQuoteBookResults(input, open) {
+  input.setAttribute("aria-expanded", String(open));
+  input.removeAttribute("aria-activedescendant");
+  input.form.querySelector("#quote-book-results").hidden = !open;
+  input.form.querySelector("#quote-book-no-results").hidden = true;
+}
+
+function suggestQuoteBooks(input) {
+  const query = input.value.trim().toLocaleLowerCase("ko");
+  const books = state.books.slice().reverse().filter(book =>
+    [book.title, book.author, book.publisher].some(text => text?.toLocaleLowerCase("ko").includes(query))
+  );
+  if (query) {
+    books.sort((first, second) => Number(second.title.toLocaleLowerCase("ko").startsWith(query))
+      - Number(first.title.toLocaleLowerCase("ko").startsWith(query)));
+  }
+  const list = input.form.querySelector("#quote-book-results");
+  const selected = input.form.elements.bookId.value;
+  list.innerHTML = books.slice(0, 8).map(book => `<button type="button" role="option" tabindex="-1" id="quote-book-${html(book.id)}"
+    aria-selected="${selected === book.id}" data-action="pick-quote-book" data-id="${html(book.id)}">
+    <strong>${html(book.title)}</strong><small>${html([book.author, book.publisher].filter(Boolean).join(" · "))}</small>
+  </button>`).join("");
+  toggleQuoteBookResults(input, books.length > 0);
+  input.form.querySelector("#quote-book-no-results").hidden = books.length > 0;
+}
+
+function pickQuoteBook(id) {
+  const book = bookById(id);
+  const input = sheet.querySelector("#quote-book-search");
+  if (!book || !input) return;
+  input.value = book.title;
+  input.form.elements.bookId.value = id;
+  toggleQuoteBookResults(input, false);
+  input.form.elements.text.focus({ preventScroll: true });
+}
+
+function handleQuoteBookKeys(event) {
+  const input = event.target;
+  const { key } = event;
+  if (event.isComposing) return;
+  if (key === "Escape" && input.getAttribute("aria-expanded") === "true") {
+    event.preventDefault();
+    toggleQuoteBookResults(input, false);
+    return;
+  }
+  if (!["ArrowDown", "ArrowUp", "Enter"].includes(key)) return;
+  if (input.getAttribute("aria-expanded") !== "true") {
+    if (key === "Enter") return;
+    suggestQuoteBooks(input);
+  }
+  const options = [...input.form.querySelectorAll("#quote-book-results [role=option]")];
+  if (!options.length) return;
+  event.preventDefault();
+  const active = options.findIndex(option => option.id === input.getAttribute("aria-activedescendant"));
+  if (key === "Enter") {
+    pickQuoteBook(options[Math.max(0, active)].dataset.id);
+    return;
+  }
+  const next = key === "ArrowDown" ? (active + 1) % options.length : (active > 0 ? active - 1 : options.length - 1);
+  input.setAttribute("aria-activedescendant", options[next].id);
+  options.forEach((option, index) => option.setAttribute("aria-selected", String(index === next)));
+  options[next].scrollIntoView({ block: "nearest" });
+}
+
+function askDelete(kind, id) {
+  const book = kind === "book";
+  showSheet(book ? "책을 지울까요?" : "문장을 지울까요?", `<p class="sheet-copy">${book ? "이 책에 연결된 문장도 함께 지워져요." : "저장한 문장에서 이 문장을 지워요."}</p>
+    <div class="form-footer"><button class="secondary-button" type="button" data-action="close">취소</button>
+    <button class="primary-button" type="button" data-action="delete-${kind}" data-id="${id}">삭제</button></div>`);
+}
+
+function issue(form, message) {
+  const error = form.querySelector(".form-error");
+  error.textContent = message;
+  error.hidden = !message;
+}
+
+function aladinNumber(value) {
+  if (/^[1-9]\d{0,10}$/.test(value)) return value;
+  try {
+    const url = new URL(value);
+    if (!["aladin.co.kr", "www.aladin.co.kr", "m.aladin.co.kr", "mall.aladin.co.kr"].includes(url.hostname)) return "";
+    return [...url.searchParams].find(([key]) => key.toLowerCase() === "itemid")?.[1] || "";
+  } catch { return ""; }
+}
+
+async function publicBookSearch(title) {
+  const query = title.toLocaleLowerCase("ko");
+  const catalog = initialBooks.filter(book => book.title.toLocaleLowerCase("ko").includes(query));
+  if (catalog.length) return catalog.slice(0, 8);
+  const parameters = new URLSearchParams({
+    title, limit: "8", fields: "key,title,author_name,publisher,cover_i,first_publish_year,number_of_pages_median",
+  });
+  const response = await fetch(`https://openlibrary.org/search.json?${parameters}`, { signal: AbortSignal.timeout(8000) });
+  if (!response.ok) throw new Error("Open Library search unavailable");
+  const { docs } = await response.json();
+  return docs.map((book, index) => ({
+    id: `lookup-${index}`, title: book.title, author: book.author_name?.join(", ") || "", publisher: book.publisher?.[0] || "",
+    pub: String(book.first_publish_year || ""), pages: book.number_of_pages_median || 0,
+    cover: book.cover_i ? `https://covers.openlibrary.org/b/id/${book.cover_i}-M.jpg` : "", spine: "", aladin: "",
+  }));
+}
+
+async function importBook(button, item = "") {
+  const form = button.closest("form");
+  const value = form.querySelector("#aladin-item").value.trim();
+  const feedback = form.querySelector("#import-feedback");
+  const results = form.querySelector("#lookup-results");
+  if (form.importing) return;
+  const number = item || aladinNumber(value);
+  if (!number && (!value || value.startsWith("https://") || value.startsWith("http://"))) {
+    feedback.textContent = "책 제목이나 올바른 알라딘 상품 링크를 입력해 주세요.";
+    return;
+  }
+  form.importing = true;
+  button.disabled = true;
+  form.querySelector('[type="submit"]').disabled = true;
+  results.hidden = true;
+  feedback.textContent = number ? "책 정보를 가져오는 중이에요." : "제목으로 책을 찾는 중이에요.";
+  try {
+    let payload;
+    if (localCatalogServer) {
+      const url = number ? `/api/book?item=${encodeURIComponent(number)}` : `/api/search?title=${encodeURIComponent(value)}`;
+      const response = await fetch(url);
+      if (!response.ok) throw new Error();
+      payload = await response.json();
+    } else if (number) {
+      payload = form.publicResults?.find(book => book.id === number)
+        || initialBooks.find(book => aladinNumber(book.aladin) === number);
+    } else {
+      payload = await publicBookSearch(value);
+      form.publicResults = payload;
+    }
+    if (!form.isConnected || !sheet.open) return;
+    if (!number) {
+      feedback.textContent = payload.length ? "목록에서 읽은 판본을 고르세요." : "검색 결과가 없어요. 제목을 바꾸거나 직접 입력해 주세요.";
+      results.innerHTML = payload.map(book => `<button type="button" class="book-button" data-action="import-result" data-id="${html(book.id)}">
+        ${book.cover ? `<img src="${html(book.cover)}" alt="">` : "<span></span>"}
+        <span class="book-copy"><strong>${html(book.title)}</strong><small>${html(book.edition || [book.author, book.publisher].filter(Boolean).join(" · "))}</small></span>${icon("right")}
+      </button>`).join("");
+      results.hidden = !payload.length;
+      return;
+    }
+    const book = payload;
+    if (!book?.title) throw new Error();
+    form.importedBook = book;
+    for (const field of ["title", "author", "publisher", "pages", "aladin"]) {
+      form.elements.namedItem(field).value = book[field] || "";
+    }
+    const confirmation = form.querySelector("#import-confirmation");
+    confirmation.textContent = book.spine ? "책 정보와 실제 책등을 가져왔어요." : "책 정보를 가져왔어요. 책등 사진을 직접 넣을 수 있어요.";
+    confirmation.hidden = false;
+    feedback.textContent = "다른 책을 검색할 수 있어요.";
+    switchBookMode(form, "manual");
+  } catch {
+    feedback.textContent = "책을 불러오지 못했어요. 잠시 뒤 다시 찾거나 직접 입력해 주세요.";
+    if (item) results.hidden = false;
+  } finally {
+    form.importing = false;
+    button.disabled = false;
+    form.querySelector('[type="submit"]').disabled = false;
+  }
+}
+
+async function uploadedImage(file) {
+  if (!file?.size) return null;
+  const bitmap = await createImageBitmap(file);
+  try {
+    const scale = Math.min(1, 360 / bitmap.width, 600 / bitmap.height);
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    return { src: canvas.toDataURL("image/webp", .87), ratio: bitmap.width / bitmap.height };
+  } finally {
+    bitmap.close();
+  }
+}
+
+function naturalRatio(src) {
+  return new Promise(resolve => {
+    const image = new Image();
+    image.onload = () => resolve(image.naturalWidth / image.naturalHeight);
+    image.onerror = () => resolve(0);
+    image.src = src;
+  });
+}
+
+function newId() { return globalThis.crypto.randomUUID(); }
+
+async function saveBook(form) {
+  const values = new FormData(form);
+  const title = values.get("title").trim();
+  if (!title) return issue(form, "책 제목을 입력해 주세요.");
+  const startedOn = values.get("startedOn");
+  const finishedOn = values.get("finishedOn");
+  if (startedOn && finishedOn && finishedOn < startedOn) return issue(form, "완독일은 읽기 시작일과 같거나 뒤여야 해요.");
+  const [coverFile, spineFile] = await Promise.all(["cover", "spine"].map(field => uploadedImage(values.get(field))));
+  const imported = form.importedBook;
+  const ratio = spineFile?.ratio || (imported?.spine ? await naturalRatio(imported.spine) : 0);
+  if (!form.isConnected || !sheet.open) return;
+  const id = form.dataset.id || newId();
+  const existing = bookById(id);
+  const pages = Number(values.get("pages")) || 0;
+  let readPages = existing?.readPages;
+  if (finishedOn && (finishedOn !== existing?.finishedOn || pages !== existing?.pages)) readPages = pages;
+  else if (!existing && startedOn) readPages = 0;
+  else if (typeof readPages === "number" && pages) readPages = Math.min(pages, readPages);
+  const spineColors = [["#465d58","#fff4df"],["#aa654f","#fff2e3"],["#514457","#fff3e6"],["#e6c487","#342b20"]];
+  const [spineColor, spineInk] = spineColors[state.books.length % spineColors.length];
+  const book = {
+    ...existing,
+    id, title, author: values.get("author").trim(), publisher: values.get("publisher").trim(),
+    pages, readPages, startedOn, finishedOn,
+    pub: imported?.pub || existing?.pub || "",
+    cover: coverFile?.src || imported?.cover || existing?.cover || "",
+    spine: spineFile?.src || (imported ? imported.spine : existing?.spine) || "",
+    spineRatio: ratio || existing?.spineRatio || .18,
+    spineColor: existing?.spineColor || spineColor,
+    spineInk: existing?.spineInk || spineInk,
+    aladin: values.get("aladin"),
+    shortTitle: existing?.title === title ? existing.shortTitle : "",
+  };
+  if (!commit(next => {
+    if (next.books.some(item => item.id === id)) next.books = next.books.map(item => item.id === id ? book : item);
+    else next.books.push(book);
+  })) return;
+  sheet.close();
+  render();
+  notify(existing ? "책 정보를 저장했어요." : "책장에 꽂았어요.");
+}
+
+function saveQuote(form) {
+  const values = new FormData(form);
+  const quote = { id: form.dataset.id || newId(), bookId: values.get("bookId"), text: values.get("text").trim(), page: Number(values.get("page")) || 0 };
+  if (!quote.text) return issue(form, "문장을 입력해 주세요.");
+  if (!bookById(quote.bookId)) return issue(form, "검색 결과에서 문장을 남길 책을 선택해 주세요.");
+  if (!commit(next => {
+    if (next.quotes.some(item => item.id === quote.id)) next.quotes = next.quotes.map(item => item.id === quote.id ? quote : item);
+    else next.quotes.unshift(quote);
+  })) return;
+  if (sheet.open) sheet.close();
+  render();
+  notify("문장을 저장했어요.");
+}
+
+function showProgress(section, value) {
+  const total = Number(section.dataset.pages);
+  const read = Math.min(total, Math.max(0, Math.round(Number(value) || 0)));
+  const percent = Math.round(read / total * 100);
+  const range = section.querySelector('[type="range"]');
+  range.value = read;
+  range.style.setProperty("--progress", `${percent}%`);
+  section.querySelector('[type="number"]').value = read;
+  section.querySelector("[data-progress-status]").textContent = readingStatus(read, total);
+  section.querySelector("[data-progress-percent]").textContent = `${percent}%`;
+  section.querySelector("[data-progress-count]").textContent = `${read} / ${total}쪽`;
+  return read;
+}
+
+function saveProgress(section, value) {
+  const readPages = showProgress(section, value);
+  const today = new Date();
+  const date = [today.getFullYear(), today.getMonth() + 1, today.getDate()].map(part => String(part).padStart(2, "0")).join("-");
+  if (!commit(next => {
+    next.books = next.books.map(book => {
+      if (book.id !== selection) return book;
+      const previous = book.readPages ?? book.pages;
+      const startedOn = book.startedOn || (previous === 0 && readPages > 0 && !book.finishedOn ? date : "");
+      const newlyFinished = previous < book.pages && readPages === book.pages && (!startedOn || startedOn <= date);
+      const finishedOn = book.finishedOn || (newlyFinished ? date : "");
+      return { ...book, readPages, startedOn, finishedOn };
+    });
+  })) {
+    const book = bookById(selection);
+    showProgress(section, book.readPages ?? book.pages);
+    return;
+  }
+  const book = bookById(selection);
+  main.querySelector("[data-reading-start]").innerHTML = bookDate(book.startedOn);
+  main.querySelector("[data-reading-finish]").innerHTML = bookDate(book.finishedOn);
+}
+
+function updateDecoration(id, action, value) {
+  const scrollTop = sheet.querySelector(".prop-grid")?.scrollTop || 0;
+  const [caseNumber, index] = id.split("-").map(Number);
+  const before = setupFor(id, index, caseNumber);
+  const props = action === "clear-props" ? [] : action === "prop"
+    ? before.props.includes(value) ? before.props.filter(prop => prop !== value) : [...before.props, value]
+    : before.props;
+  if (!commit(next => {
+    next.arrangement ||= {};
+    next.arrangement[id] = { props, side: action === "side" ? value : before.side };
+  })) return;
+  render();
+  const selector = value ? `[data-action="${action}"][data-value="${value}"]` : "";
+  decorationSheet(id, selector);
+  const grid = sheet.querySelector(".prop-grid");
+  if (grid) grid.scrollTop = scrollTop;
+}
+
+document.addEventListener("click", event => {
+  const button = event.target.closest("button[data-action]");
+  const { action, id, view, value } = button?.dataset || {};
+  if (menuOpen && action !== "menu" && action !== "go") {
+    menuOpen = false;
+    heading.querySelector(".menu")?.setAttribute("hidden", "");
+    heading.querySelector(".menu-trigger")?.setAttribute("aria-expanded", "false");
+  }
+  switch (action) {
+    case "menu": {
+      menuOpen = !menuOpen;
+      heading.querySelector(".menu").hidden = !menuOpen;
+      button.setAttribute("aria-expanded", menuOpen);
+      break;
+    }
+    case "go": navigate(view); break;
+    case "back": navigate(detailReturn); break;
+    case "layout":
+      if (commit(next => { next.layout = value; })) {
+        render();
+        main.querySelector(`[data-action="layout"][data-value="${value}"]`).focus();
+      }
+      break;
+    case "preview-book": previewBook(id); break;
+    case "detail":
+      if (sheet.open) sheet.close();
+      navigate("detail", id);
+      break;
+    case "edit-book": editBook(id); break;
+    case "book-mode": switchBookMode(button.closest("form"), value); break;
+    case "import": importBook(button); break;
+    case "import-result": importBook(button, id); break;
+    case "new-quote": editQuote("", id); break;
+    case "edit-quote": editQuote(id); break;
+    case "pick-quote-book": pickQuoteBook(id); break;
+    case "decorate": decorationSheet(id); break;
+    case "prop-category":
+      propCategory = value;
+      decorationSheet(id, `[data-action="prop-category"][data-value="${value}"]`);
+      break;
+    case "place-book": placeBookSheet(id); break;
+    case "height": editHeight(); break;
+    case "reset-height": {
+      const range = sheet.querySelector("#height-value");
+      range.value = heightRange.standard;
+      range.dispatchEvent(new Event("input", { bubbles: true }));
+      break;
+    }
+    case "prop":
+    case "side":
+    case "clear-props": updateDecoration(id, action, value); break;
+    case "confirm-book": askDelete("book", id); break;
+    case "confirm-quote": askDelete("quote", id); break;
+    case "delete-book":
+      if (commit(next => {
+        next.books = next.books.filter(book => book.id !== id);
+        next.quotes = next.quotes.filter(quote => quote.bookId !== id);
+        if (next.placements) delete next.placements[id];
+      })) { sheet.close(); navigate("library"); notify("책을 지웠어요."); }
+      break;
+    case "delete-quote":
+      if (commit(next => { next.quotes = next.quotes.filter(quote => quote.id !== id); })) {
+        sheet.close(); render(); notify("문장을 지웠어요.");
+      }
+      break;
+    case "close": sheet.close(); break;
+  }
+});
+
+document.addEventListener("keydown", event => {
+  if (event.key !== "Escape" || !menuOpen) return;
+  menuOpen = false;
+  heading.querySelector(".menu").hidden = true;
+  const trigger = heading.querySelector(".menu-trigger");
+  trigger.setAttribute("aria-expanded", "false");
+  trigger.focus();
+});
+
+main.addEventListener("input", event => {
+  if (event.target.matches(".inline-quote textarea")) {
+    event.target.form.querySelector(".quote-save").disabled = !event.target.value.trim();
+    return;
+  }
+  if (event.target.matches(".progress-track")) {
+    showProgress(event.target.closest(".detail-progress"), event.target.value);
+    return;
+  }
+  if (!event.target.matches("[data-search]")) return;
+  query = event.target.value;
+  main.querySelector("#results").innerHTML = current === "library" ? bookResults() : quoteResults();
+});
+
+main.addEventListener("change", event => {
+  const progress = event.target.closest(".detail-progress");
+  if (progress) {
+    saveProgress(progress, event.target.value);
+    return;
+  }
+  if (event.target.id !== "sort") return;
+  sort = event.target.value;
+  main.querySelector("#results").innerHTML = bookResults();
+});
+
+main.addEventListener("submit", event => {
+  if (!event.target.matches(".inline-quote")) return;
+  event.preventDefault();
+  saveQuote(event.target);
+});
+
+sheet.addEventListener("submit", async event => {
+  event.preventDefault();
+  const form = event.target;
+  const submit = form.querySelector('[type="submit"]');
+  if (submit.disabled) return;
+  submit.disabled = true;
+  issue(form, "");
+  try {
+    switch (form.dataset.form) {
+      case "book": await saveBook(form); break;
+      case "quote": saveQuote(form); break;
+      case "place": savePlacement(form); break;
+      case "height":
+        if (commit(next => { next.height = Number(form.elements.height.value); })) {
+          sheet.close();
+          applyShelfHeight(shelfHeight());
+        }
+        break;
+    }
+  } catch {
+    issue(form, "사진을 읽을 수 없어요. 다른 이미지로 다시 시도해 주세요.");
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+sheet.addEventListener("focusin", event => {
+  if (event.target.id === "quote-book-search") suggestQuoteBooks(event.target);
+});
+
+sheet.addEventListener("focusout", event => {
+  if (event.target.id === "quote-book-search" && event.relatedTarget && !event.target.closest(".quote-book-picker").contains(event.relatedTarget)) {
+    toggleQuoteBookResults(event.target, false);
+  }
+});
+
+sheet.addEventListener("input", event => {
+  if (event.target.id === "quote-book-search") {
+    event.target.form.elements.bookId.value = "";
+    suggestQuoteBooks(event.target);
+    return;
+  }
+  if (event.target.id !== "height-value") return;
+  const value = Number(event.target.value);
+  sheet.querySelector("#height-output").value = `${value}%`;
+  applyShelfHeight(value);
+});
+
+sheet.addEventListener("keydown", event => {
+  if (event.target.id === "quote-book-search") {
+    handleQuoteBookKeys(event);
+    return;
+  }
+  const tab = event.target.closest('[role="tab"][data-action="book-mode"]');
+  if (tab && ["ArrowLeft", "ArrowRight"].includes(event.key)) {
+    event.preventDefault();
+    switchBookMode(tab.closest("form"), tab.dataset.value === "search" ? "manual" : "search");
+    return;
+  }
+  if (event.target.id !== "aladin-item" || event.key !== "Enter" || event.isComposing) return;
+  event.preventDefault();
+  importBook(sheet.querySelector('[data-action="import"]'));
+});
+
+sheet.addEventListener("click", event => {
+  const bookSearch = sheet.querySelector('#quote-book-search[aria-expanded="true"]');
+  if (bookSearch && !event.target.closest(".quote-book-picker")) toggleQuoteBookResults(bookSearch, false);
+  if (event.target !== sheet) return;
+  const bounds = sheet.getBoundingClientRect();
+  if (event.clientY < bounds.top || event.clientX < bounds.left || event.clientX > bounds.right) sheet.close();
+});
+
+sheet.addEventListener("close", () => {
+  if (sheet.open) return;
+  applyShelfHeight(shelfHeight());
+  sheetContent.replaceChildren();
+  if (sheetOpener?.isConnected) sheetOpener.focus({ preventScroll: true });
+  else main.focus({ preventScroll: true });
+});
+
+document.addEventListener("error", event => {
+  const image = event.target;
+  if (image.matches?.(".book-cover img")) image.hidden = true;
+  if (image.matches?.(".spine-graphic")) {
+    image.hidden = true;
+    image.closest(".spine-button").removeAttribute("data-illustrated");
+  }
+}, true);
+
+window.addEventListener("storage", event => {
+  if (event.key !== key) return;
+  state = getState();
+  render();
+});
+render();
