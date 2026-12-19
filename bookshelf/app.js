@@ -2,6 +2,7 @@
 
 const icons = {
   plus: '<path d="M12 5v14M5 12h14"/>',
+  minus: '<path d="M6 12h12"/>',
   down: '<path d="m6 9 6 6 6-6"/>',
   right: '<path d="m9 6 6 6-6 6"/>',
   left: '<path d="m15 6-6 6 6 6"/>',
@@ -28,64 +29,58 @@ const propCategories = {
   fragrance: "향·캔들",
   miniatures: "미니어처",
 };
+// The last two values leave a small margin around the visible sides of each sprite.
 const propSheets = [
   { sprite: "base", columns: 4, rows: 2, items: [
-    ["boxes", "흰 상자", 50, 13, "home"],
-    ["frame", "작은 액자", 59, 11, "ornaments"],
-    ["candles", "촛대", 49, 8, "fragrance"],
-    ["succulent", "다육 화분", 55, 8, "plants"],
-    ["sphere", "검은 구", 55, 20, "ornaments"],
-    ["pothos", "늘어지는 화분", 67, 18, "plants"],
-    ["bowl", "토기 볼", 44, 31, "home"],
-    ["round-boxes", "원형 상자", 64, 16, "home"],
+    ["boxes", "흰 상자", 50, 13, "home", 0.15, 0.84],
+    ["frame", "작은 액자", 59, 11, "ornaments", 0.22, 0.78],
+    ["candles", "촛대", 49, 8, "fragrance", 0.31, 0.70],
+    ["succulent", "다육 화분", 55, 8, "plants", 0.25, 0.73],
+    ["sphere", "검은 구", 55, 20, "ornaments", 0.21, 0.79],
+    ["pothos", "늘어지는 화분", 67, 18, "plants", 0.15, 0.89],
+    ["bowl", "토기 볼", 44, 31, "home", 0.16, 0.83],
+    ["round-boxes", "원형 상자", 64, 16, "home", 0.18, 0.81],
   ] },
   { sprite: "extras", columns: 2, rows: 1, firstTile: 1, items: [
-    ["jar", "뚜껑 단지", 51, 15, "home"],
+    ["jar", "뚜껑 단지", 51, 15, "home", 0.34, 0.66],
   ] },
   { sprite: "decor", columns: 4, rows: 2, items: [
-    ["clock", "탁상시계", 56, 9, "ornaments"],
-    ["globe", "지구본", 62, 9, "miniatures"],
-    ["tower", "에펠탑 모형", 54, 9, "miniatures"],
-    ["rattan", "라탄병", 57, 9, "plants"],
-    ["diffuser", "디퓨저", 54, 9, "fragrance"],
-    ["deer", "사슴 장식", 64, 9, "miniatures"],
-    ["teal-vase", "유리 화병", 53, 9, "plants"],
-    ["ceramic-pair", "세라믹 오브제", 63, 9, "ornaments"],
+    ["clock", "탁상시계", 56, 9, "ornaments", 0.22, 0.78],
+    ["globe", "지구본", 62, 9, "miniatures", 0.23, 0.77],
+    ["tower", "에펠탑 모형", 54, 9, "miniatures", 0.28, 0.72],
+    ["rattan", "라탄병", 57, 9, "plants", 0.19, 0.82],
+    ["diffuser", "디퓨저", 54, 9, "fragrance", 0.35, 0.66],
+    ["deer", "사슴 장식", 64, 9, "miniatures", 0.20, 0.76],
+    ["teal-vase", "유리 화병", 53, 9, "plants", 0.27, 0.73],
+    ["ceramic-pair", "세라믹 오브제", 63, 9, "ornaments", 0.19, 0.81],
   ] },
   { sprite: "objects", columns: 2, rows: 2, items: [
-    ["flower-pitcher", "꽃 주전자", 63, 8, "plants"],
-    ["bear", "곰 피규어", 60, 8, "miniatures"],
-    ["plane", "나무 비행기", 64, 23, "miniatures"],
-    ["perfume", "향수병", 54, 23, "fragrance"],
+    ["flower-pitcher", "꽃 주전자", 63, 8, "plants", 0.21, 0.77],
+    ["bear", "곰 피규어", 60, 8, "miniatures", 0.24, 0.71],
+    ["plane", "나무 비행기", 64, 23, "miniatures", 0.11, 0.94],
+    ["perfume", "향수병", 54, 23, "fragrance", 0.26, 0.70],
   ] },
   { sprite: "figures", columns: 2, rows: 2, items: [
-    ["librarian", "책 읽는 사서", 67, 13, "miniatures"],
-    ["explorer", "숲 탐험가", 67, 13, "miniatures"],
-    ["fox", "우비 입은 여우", 67, 13, "miniatures"],
-    ["astronaut", "우주비행사", 67, 13, "miniatures"],
+    ["librarian", "책 읽는 사서", 67, 13, "miniatures", 0.29, 0.81],
+    ["explorer", "숲 탐험가", 67, 13, "miniatures", 0.22, 0.74],
+    ["fox", "우비 입은 여우", 67, 13, "miniatures", 0.29, 0.82],
+    ["astronaut", "우주비행사", 67, 13, "miniatures", 0.20, 0.75],
   ] },
   { sprite: "bunny", columns: 1, rows: 1, items: [
-    ["bunny", "토끼 인형", 59, 1, "miniatures"],
+    ["bunny", "토끼 인형", 59, 1, "miniatures", 0.20, 0.78],
   ] },
 ];
 const decorations = propSheets.flatMap(({ sprite, columns, rows, firstTile = 0, items }) =>
-  items.map(([id, label, width, ground, category], index) => {
+  items.map(([id, label, width, ground, category, left, right], index) => {
     const tile = firstTile + index;
     return {
-      id, label, width, ground, category, sprite,
+      id, label, width, ground, category, sprite, left, coverage: right - left,
       x: columns > 1 ? (tile % columns) * 100 / (columns - 1) : 0,
       y: rows > 1 ? Math.floor(tile / columns) * 100 / (rows - 1) : 0,
     };
   }),
 );
 const decorationIds = new Set(decorations.map(prop => prop.id));
-const rows = [
-  { y: 47, floor: 320, divider: [398, 414] },
-  { y: 341, floor: 585, divider: [666, 688] },
-  { y: 610, floor: 845, divider: [397, 416] },
-  { y: 868, floor: 1105, divider: [666, 688] },
-  { y: 1128, floor: 1361, divider: [398, 416] },
-];
 const roomRows = [
   { y: 152.26, floor: 249, divider: [154.3, 159.29] },
   { y: 255.66, floor: 352.4, divider: [241.81, 246.8] },
@@ -99,23 +94,26 @@ const roomScene = {
   cropBottom: 744,
   baseboard: { top: 640, height: 8, textureTop: 632 },
 };
-const spareScene = {
-  src: "oak-bookcase.webp", width: 1086, height: 1448, rows,
-  left: 139, right: 943, padding: 5, cut: 602, step: 260,
-};
+const cubbyTopPadding = .02;
+const cubbyPropShare = .24;
+const cubbyPropMinimum = 40;
+const cubbyPropScale = 1.16;
+const cubbyPropPadding = 5.25;
+const bookSpacing = .8;
+const bookPadding = 1.75;
 const cubbies = [
-  { target: 5, limit: 5, propLimit: 1, side: "left", props: [] },
-  { target: 5, limit: 7, propLimit: 2, side: "right", props: ["boxes"] },
-  { target: 3, limit: 7, propLimit: 2, side: "left", props: ["frame", "candles"] },
-  { target: 0, limit: 5, propLimit: 1, side: "left", props: ["succulent"] },
-  { target: 0, limit: 5, propLimit: 1, side: "left", props: ["sphere"] },
-  { target: 4, limit: 8, propLimit: 2, side: "left", props: ["succulent"] },
-  { target: 0, limit: 7, propLimit: 2, side: "right", props: ["jar", "bowl"] },
-  { target: 0, limit: 5, propLimit: 1, side: "left", props: ["pothos"] },
-  { target: 0, limit: 5, propLimit: 1, side: "right", props: [] },
-  { target: 0, limit: 7, propLimit: 2, side: "left", props: ["round-boxes"] },
-  { target: 0, limit: 5, propLimit: 1, side: "left", props: [] },
-  { target: 0, limit: 8, propLimit: 2, side: "left", props: [] },
+  { target: 5, side: "left", props: [] },
+  { target: 5, side: "right", props: ["boxes"] },
+  { target: 3, side: "left", props: ["frame"] },
+  { target: 0, side: "left", props: ["succulent"] },
+  { target: 0, side: "left", props: ["sphere"] },
+  { target: 4, side: "left", props: ["succulent"] },
+  { target: 0, side: "right", props: ["bowl"] },
+  { target: 0, side: "left", props: ["pothos"] },
+  { target: 0, side: "right", props: [] },
+  { target: 0, side: "left", props: ["round-boxes"] },
+  { target: 0, side: "left", props: [] },
+  { target: 0, side: "left", props: [] },
 ];
 const slotOrders = {
   4: [0, 1, 2, 3, 6, 7, 8, 9],
@@ -141,6 +139,9 @@ let featuredQuoteId = "";
 let selection = "";
 let detailReturn = "library";
 let query = "";
+let libraryQuery = "";
+let libraryPage = 1;
+const libraryPageSize = 12;
 let sort = "new";
 const categoryFilters = { library: "all", quotes: "all" };
 let statsYear = "";
@@ -148,6 +149,8 @@ let menuOpen = false;
 let propCategory = "all";
 let sheetOpener;
 let toastTimer;
+let shelfDrag;
+let touchBook;
 
 function getState() {
   try {
@@ -271,32 +274,45 @@ function renderHeader() {
 function navigate(view, id = "") {
   if (view === "detail" && current !== "detail") detailReturn = current;
   if (view === "shelf" && current !== "shelf" && state.showShelfQuote !== false) pickShelfQuote();
+  if (view === "library" && (current !== "detail" || detailReturn !== "library")) {
+    libraryQuery = "";
+    libraryPage = 1;
+  }
   current = view;
   selection = id;
   menuOpen = false;
-  query = "";
+  query = view === "library" ? libraryQuery : "";
   render();
   window.scrollTo(0, 0);
   main.focus({ preventScroll: true });
 }
 
 function propArt(prop) {
-  return `<span class="prop-art" data-sprite="${prop.sprite}" aria-hidden="true" style="--prop-x:${prop.x}%;--prop-y:${prop.y}%;--prop-size:${prop.width}cqh;--prop-drop:${prop.ground}%"></span>`;
+  return `<span class="prop-art" aria-hidden="true" style="--prop-x:${prop.x}%;--prop-y:${prop.y}%;--prop-size:${prop.width * cubbyPropScale}cqh;--prop-drop:${prop.ground}%;--prop-left:${prop.left};--prop-coverage:${prop.coverage}"><span class="prop-image" data-sprite="${prop.sprite}"></span></span>`;
 }
 
-function setupFor(id, index, caseNumber) {
+function setupFor(id, index) {
   const saved = state.arrangement?.[id];
-  if (saved) return { ...saved, props: saved.props.filter(prop => decorationIds.has(prop)) };
+  if (saved) return { ...saved, props: saved.props.filter(prop => decorationIds.has(prop)).slice(0, 1) };
   const defaults = cubbies[index];
-  return { side: defaults.side, props: caseNumber === 0 ? defaults.props : [] };
+  return { side: defaults.side, props: defaults.props };
+}
+
+function spineSize(book) {
+  const height = Math.max(62, Math.min(83, (book.h || 225) * .32));
+  const ratio = Math.max(.105, Math.min(.34, book.spineRatio || .16));
+  return { height, width: height * ratio };
+}
+
+function bookPitch(book) {
+  return spineSize(book).width + bookSpacing;
 }
 
 function spine(book) {
-  const height = Math.max(62, Math.min(83, (book.h || 225) * .32));
-  const ratio = Math.max(.16, Math.min(.39, (book.spineRatio || .21) * 1.3));
-  return `<button type="button" class="spine-button" data-action="preview-book" data-id="${book.id}" aria-label="${html(book.title)}" ${book.spine ? "data-illustrated" : ""}
-    style="--spine-height:${height}cqh;--spine-width:${height * ratio}cqh;--spine-color:${book.spineColor};--spine-ink:${book.spineInk}">
-    ${book.spine ? `<img class="spine-graphic" src="${html(book.spine)}" alt="" decoding="async">` : ""}
+  const { height, width } = spineSize(book);
+  return `<button type="button" class="spine-button" draggable="true" data-action="preview-book" data-id="${book.id}" aria-label="${html(book.title)}" ${book.spine ? "data-illustrated" : ""}
+    style="--spine-height:${height}cqh;--spine-width:${width}cqh;--spine-color:${book.spineColor};--spine-ink:${book.spineInk}">
+    ${book.spine ? `<img class="spine-graphic" src="${html(book.spine)}" alt="" decoding="async" draggable="false">` : ""}
     <span class="spine-title" aria-hidden="true">${html(book.shortTitle || book.title)}</span>
   </button>`;
 }
@@ -305,53 +321,50 @@ function shelfLevelCount() {
   return shelfLevels.includes(state.levels) ? state.levels : shelfLevels[0];
 }
 
-function makeCabinet(caseNumber, slotOrder) {
-  return slotOrder.map((index, position) => {
-    const id = `${caseNumber}-${index}`;
-    const configuration = setupFor(id, index, caseNumber);
-    const capacity = Math.max(1, cubbies[index].limit - configuration.props.length * 2);
-    return { id, index, position, configuration, room: capacity, books: [] };
-  });
-}
-
 function lineup(levels = shelfLevelCount()) {
-  const slotOrder = slotOrders[levels];
-  const result = [makeCabinet(0, slotOrder)];
+  const slots = slotOrders[levels].map((index, position) => {
+    const id = `0-${index}`;
+    const configuration = setupFor(id, index);
+    const bounds = cubbyBounds(index, position);
+    const props = configuration.props.map(id => decorations.find(prop => prop.id === id));
+    // Match the rendered book widths, gaps and decoration widths in cqh.
+    const width = 100 * bounds.width / (bounds.height - roomScene.width * cubbyTopPadding);
+    const prop = props[0];
+    const decorationWidth = prop ? Math.min(prop.width * cubbyPropScale * prop.coverage, Math.max(width * cubbyPropShare, cubbyPropMinimum)) : 0;
+    const decorationSpace = prop ? decorationWidth + 2 * cubbyPropPadding : 0;
+    const space = width - decorationSpace - 2 * bookPadding + bookSpacing - .25;
+    return { id, index, position, configuration, bounds, props, space, remaining: space, books: [] };
+  });
+  const slotsById = new Map(slots.map(slot => [slot.id, slot]));
   const queue = [];
+  const place = (slot, book) => {
+    slot.books.push(book);
+    slot.remaining -= bookPitch(book);
+  };
   for (const book of state.books) {
     const placement = state.placements?.[book.id];
-    const [caseNumber, index] = (placement || "").split("-").map(Number);
-    const position = slotOrder.indexOf(index);
-    if (placement && position !== -1) {
-      while (result.length <= caseNumber) result.push(makeCabinet(result.length, slotOrder));
-      const slot = result[caseNumber][position];
-      if (slot.books.length < slot.room) {
-        slot.books.push(book);
-        continue;
-      }
+    if (placement === "off-shelf") continue;
+    const slot = slotsById.get(placement);
+    if (slot && bookPitch(book) <= slot.remaining) place(slot, book);
+    else queue.push(book);
+  }
+  const fill = (slot, target = Infinity) => {
+    while (queue.length && slot.books.length < target) {
+      const next = queue.findIndex(book => bookPitch(book) <= slot.remaining);
+      if (next === -1) break;
+      place(slot, queue.splice(next, 1)[0]);
     }
-    queue.push(book);
-  }
-  let cursor = 0;
-  const fill = (slot, limit = slot.room) => {
-    const count = Math.max(0, Math.min(limit, slot.room) - slot.books.length);
-    const additions = queue.slice(cursor, cursor + count);
-    slot.books.push(...additions);
-    cursor += additions.length;
   };
-  result[0].forEach(slot => fill(slot, cubbies[slot.index].target));
-  result.forEach(slots => slots.forEach(slot => fill(slot)));
-  while (cursor < queue.length) {
-    const slots = makeCabinet(result.length, slotOrder);
-    slots.forEach(slot => fill(slot));
-    result.push(slots);
-  }
-  return result;
+  slots.forEach(slot => {
+    if (state.arrangement?.[slot.id] && !slot.configuration.props.length) fill(slot);
+  });
+  slots.forEach(slot => fill(slot, cubbies[slot.index].target));
+  slots.forEach(slot => fill(slot));
+  return slots;
 }
 
 function findSlot(id) {
-  const [caseNumber] = id.split("-").map(Number);
-  return lineup()[caseNumber]?.find(slot => slot.id === id);
+  return lineup().find(slot => slot.id === id);
 }
 
 function centerDivider(scene) {
@@ -359,6 +372,18 @@ function centerDivider(scene) {
   const middle = (scene.left + scene.right) / 2;
   const half = (right - left) / 2;
   return [middle - half, middle + half];
+}
+
+function cubbyBounds(index, position) {
+  const scene = roomScene;
+  const rowIndex = Math.floor(position / 2);
+  const sourceIndex = index >= 10 ? 2 : Math.floor(index / 2);
+  const row = scene.rows[sourceIndex];
+  const divider = index >= 10 ? centerDivider(scene) : row.divider;
+  const right = index % 2 === 1;
+  const left = right ? divider[1] + scene.padding : scene.left;
+  const end = right ? scene.right : divider[0] - scene.padding;
+  return { left, width: end - left, top: row.y + (rowIndex - sourceIndex) * scene.step, height: row.floor - row.y };
 }
 
 function pictureBands(scene, levels, height, start, centerAdded = false) {
@@ -392,39 +417,27 @@ function pictureBands(scene, levels, height, start, centerAdded = false) {
   }).join("");
 }
 
-function cabinet(slots, caseNumber, levels) {
-  const room = caseNumber === 0;
-  const scene = room ? roomScene : spareScene;
-  const height = (scene.cropBottom ?? scene.height) + (levels - 5) * scene.step;
-  const alt = room ? "의자와 벽 액자, 큰 화분이 놓인 원목 책장" : "";
-  const photo = levels === 5 && !room
-    ? `<img src="assets/${scene.src}" alt="">`
-    : `<div class="scene-background" ${room ? `role="img" aria-label="${alt}"` : 'aria-hidden="true"'}>
-      ${pictureBands(scene, levels, height, scene.ambientCut || scene.cut, !room)}
-      ${room && levels !== 5 ? `<div class="scene-wood">${pictureBands(scene, levels, height, scene.cut, true)}</div>` : ""}
+function cabinet(slots, levels) {
+  const scene = roomScene;
+  const height = scene.cropBottom + (levels - 5) * scene.step;
+  const photo = `<div class="scene-background" role="img" aria-label="의자와 벽 액자, 큰 화분이 놓인 원목 책장">
+      ${pictureBands(scene, levels, height, scene.ambientCut)}
+      ${levels !== 5 ? `<div class="scene-wood">${pictureBands(scene, levels, height, scene.cut, true)}</div>` : ""}
     </div>`;
   // Continue the neighboring wood grain over the white strip inside the bottom cubbies.
   const baseboard = scene.baseboard;
-  const grain = baseboard ? `<div class="scene-bottom-grain" aria-hidden="true" style="top:${(baseboard.top + (levels - 5) * scene.step) / height * 100}%;height:${baseboard.height / height * 100}%;background-size:100% ${scene.height / baseboard.height * 100}%;background-position:0 ${baseboard.textureTop / (scene.height - baseboard.height) * 100}%"></div>` : "";
-  return `<div class="shelf-scene${room ? " shelf-scene--room" : ""}" style="--scene-aspect:${scene.width} / ${height}" data-levels="${levels}" aria-label="${caseNumber + 1}번 원목 책장">
+  const grain = `<div class="scene-bottom-grain" aria-hidden="true" style="top:${(baseboard.top + (levels - 5) * scene.step) / height * 100}%;height:${baseboard.height / height * 100}%;background-size:100% ${scene.height / baseboard.height * 100}%;background-position:0 ${baseboard.textureTop / (scene.height - baseboard.height) * 100}%"></div>`;
+  return `<div class="shelf-scene shelf-scene--room" style="--scene-aspect:${scene.width} / ${height};--cubby-top-padding:${cubbyTopPadding * 100}%;--cubby-prop-share:${cubbyPropShare * 100}%;--cubby-prop-minimum:${cubbyPropMinimum}cqh;--cubby-prop-padding:${cubbyPropPadding}cqh;--book-spacing:${bookSpacing}cqh;--book-padding:${bookPadding}cqh" data-levels="${levels}" aria-label="원목 책장">
     ${photo}
     ${grain}
     ${slots.map(slot => {
-      const rowIndex = Math.floor(slot.position / 2);
-      const sourceIndex = slot.index >= 10 ? 2 : Math.floor(slot.index / 2);
-      const row = scene.rows[sourceIndex];
-      const divider = slot.index >= 10 ? centerDivider(scene) : row.divider;
-      const right = slot.index % 2 === 1;
-      const from = right ? divider[1] + scene.padding : scene.left;
-      const to = right ? scene.right : divider[0] - scene.padding;
+      const bounds = slot.bounds;
       const label = cubbyLabel(slot);
-      const top = row.y + (rowIndex - sourceIndex) * scene.step;
-      const pos = `left:${from / scene.width * 100}%;width:${(to - from) / scene.width * 100}%;top:${top / height * 100}%;height:${(row.floor - row.y) / height * 100}%`;
-      const props = slot.configuration.props.map(id => decorations.find(item => item.id === id)).filter(Boolean);
+      const pos = `left:${bounds.left / scene.width * 100}%;width:${bounds.width / scene.width * 100}%;top:${bounds.top / height * 100}%;height:${bounds.height / height * 100}%`;
       return `<div class="cubby${slot.configuration.side === "right" ? " reverse" : ""}" style="${pos}" data-cubby="${slot.id}">
         <button class="cubby-control" type="button" data-action="decorate" data-id="${slot.id}" aria-label="${label} 꾸미기"></button>
         <div class="cubby-books">${slot.books.map(spine).join("")}</div>
-        <div class="cubby-props">${props.map(propArt).join("")}</div>
+        <div class="cubby-props">${slot.props.map(propArt).join("")}</div>
       </div>`;
     }).join("")}
   </div>`;
@@ -435,7 +448,7 @@ function cubbyLabel(slot) {
 }
 
 function shelfView(levels = shelfLevelCount()) {
-  return lineup(levels).map((slots, index) => cabinet(slots, index, levels)).join("");
+  return cabinet(lineup(levels), levels);
 }
 
 function cover(book) {
@@ -488,15 +501,33 @@ function bookResults() {
   if (sort === "title") books.sort((a, b) => a.title.localeCompare(b.title, "ko"));
   else if (sort === "author") books.sort((a, b) => a.author.localeCompare(b.author, "ko"));
   else books.reverse();
+  const pageCount = Math.max(1, Math.ceil(books.length / libraryPageSize));
+  libraryPage = Math.max(1, Math.min(libraryPage, pageCount));
   if (!books.length) return `<p class="empty">${query || categoryFilters.library !== "all" ? "조건에 맞는 책이 없어요." : "책을 추가해 첫 독서 기록을 남겨 보세요."}</p>`;
+  const start = (libraryPage - 1) * libraryPageSize;
   const layout = state.layout === "rows" ? "rows" : "gallery";
-  return `<div class="book-${layout}">${books.map(book => `<button type="button" class="book-button" data-action="detail" data-id="${book.id}">
+  return `<div class="book-${layout}">${books.slice(start, start + libraryPageSize).map(book => `<button type="button" class="book-button" data-action="detail" data-id="${book.id}">
     ${cover(book)}<span class="book-copy"><strong>${html(book.title)}</strong><small>${html(book.author)}</small>
       ${layout === "rows" ? `<small class="book-publishing">${html([book.publisher, book.pub?.slice(0, 4)].filter(Boolean).join(" · "))}</small>` : ""}
       ${bookCategory(book) ? `<small class="book-category">${html(bookCategory(book))}</small>` : ""}
       ${ratingValues.includes(book.rating) ? `<small class="book-rating-summary">${icon("star")}<span class="visually-hidden">별점 </span>${book.rating}<span class="visually-hidden">점</span></small>` : ""}</span>
     ${layout === "rows" ? icon("right") : ""}
-  </button>`).join("")}</div>`;
+  </button>`).join("")}</div>
+  ${pageCount > 1 ? `<nav class="library-pagination" aria-label="읽은 책 목록 페이지">
+    <button type="button" class="secondary-button" data-action="library-page" data-value="${libraryPage - 1}" ${libraryPage === 1 ? "disabled" : ""}>이전</button>
+    <label><select id="library-page" aria-label="페이지 이동">
+      ${Array.from({length: pageCount}, (_, i) => `<option value="${i + 1}" ${i + 1 === libraryPage ? "selected" : ""}>${i + 1}</option>`).join("")}
+    </select><span aria-hidden="true">/ ${pageCount}</span></label>
+    <button type="button" class="secondary-button" data-action="library-page" data-value="${libraryPage + 1}" ${libraryPage === pageCount ? "disabled" : ""}>다음</button>
+  </nav>` : ""}`;
+}
+
+function showLibraryPage(page) {
+  libraryPage = page;
+  const results = main.querySelector("#results");
+  results.innerHTML = bookResults();
+  window.scrollTo(0, 0);
+  results.focus({ preventScroll: true });
 }
 
 function libraryView() {
@@ -513,7 +544,7 @@ function libraryView() {
         <button type="button" data-action="layout" data-value="rows" aria-label="목록" title="목록 보기" aria-pressed="${state.layout === "rows"}">${icon("list")}</button>
       </div>
     </div>
-    <div id="results">${bookResults()}</div>`;
+    <div id="results" tabindex="-1">${bookResults()}</div>`;
 }
 
 function bookMeta(book) {
@@ -730,41 +761,58 @@ function previewBook(id) {
   </div></div>`);
 }
 
-function decorationSheet(id, focusSelector = "") {
+function decorationSheet(id, focusSelector = "", tab = "books") {
   const slot = findSlot(id);
   if (!slot) return;
   const setup = slot.configuration;
   const label = cubbyLabel(slot);
-  const limit = cubbies[slot.index].propLimit;
-  const canPlace = slot.books.length < slot.room && state.books.length > slot.books.length;
+  const canPlace = booksForPlacement(slot).length > 0;
   const choices = propCategory === "all" ? decorations : decorations.filter(prop => prop.category === propCategory);
-  showSheet(label, `<p class="sheet-copy">소품을 눌러 놓거나 빼세요. 이 칸에는 ${limit}개까지 놓을 수 있어요.</p>
-    <div class="cubby-summary"><output>책 ${slot.books.length}권 / 최대 ${slot.room}권</output>
-      <button type="button" class="secondary-button" data-action="place-book" data-id="${id}" ${canPlace ? "" : "disabled"}>책 더 꽂기</button></div>
-    <div class="decoration-segment" role="group" aria-label="책을 꽂는 방향">
-      ${["left","right"].map(side => `<button type="button" class="secondary-button" data-action="side" data-id="${id}" data-value="${side}" aria-pressed="${setup.side === side}">책 ${side === "left" ? "왼쪽" : "오른쪽"}</button>`).join("")}
+  showSheet(label, `<div class="book-tabs cubby-tabs" role="tablist" aria-label="책장 칸 설정">
+    ${[["books", "책"], ["props", "소품"]].map(([value, text]) =>
+      `<button id="cubby-tab-${value}" type="button" role="tab" aria-controls="cubby-panel-${value}" aria-selected="${tab === value}" tabindex="${tab === value ? 0 : -1}" data-action="cubby-tab" data-id="${id}" data-value="${value}">${text}</button>`).join("")}
     </div>
+    <section id="cubby-panel-books" role="tabpanel" aria-labelledby="cubby-tab-books" ${tab === "books" ? "" : "hidden"}>
+    <div class="cubby-summary"><output>책 ${slot.books.length}권</output>
+      <button type="button" class="secondary-button" data-action="place-book" data-id="${id}" ${canPlace ? "" : "disabled"}>책 더 꽂기</button></div>
+    ${slot.books.length ? `<ul class="cubby-book-list" aria-label="현재 꽂힌 책">${slot.books.map(book =>
+      `<li><span>${html(book.title)}</span><button type="button" class="icon-button" aria-label="${html(book.title)} 이 칸에서 빼기" title="이 칸에서 빼기" data-action="unplace-book" data-slot="${id}" data-id="${html(book.id)}">${icon("minus")}</button></li>`).join("")}</ul>` : '<p class="sheet-copy">아직 이 칸에 꽂힌 책이 없어요.</p>'}
+    <div class="decoration-segment" role="group" aria-label="책을 꽂는 방향">
+      ${["left","right"].map(side => `<button type="button" class="secondary-button" data-action="side" data-id="${id}" data-value="${side}" aria-pressed="${setup.side === side}">책 ${side === "left" ? "왼쪽으로" : "오른쪽으로"} 꽂기</button>`).join("")}
+    </div>
+    </section>
+    <section id="cubby-panel-props" role="tabpanel" aria-labelledby="cubby-tab-props" ${tab === "props" ? "" : "hidden"}>
     <div class="prop-categories view-switch" role="group" aria-label="꾸미기 종류">
       ${Object.entries(propCategories).map(([value, text]) => `<button type="button" data-action="prop-category" data-id="${id}" data-value="${value}" aria-pressed="${propCategory === value}">${text}</button>`).join("")}
     </div>
     <div class="prop-grid" role="group" aria-label="책장 소품">${choices.map(prop => {
       const placed = setup.props.includes(prop.id);
-      return `<button type="button" class="prop-choice" data-action="prop" data-id="${id}" data-value="${prop.id}" aria-pressed="${placed}" ${!placed && setup.props.length >= limit ? "disabled" : ""}>${propArt(prop)}<span>${prop.label}</span></button>`;
+      return `<button type="button" class="prop-choice" data-action="prop" data-id="${id}" data-value="${prop.id}" aria-pressed="${placed}">${propArt(prop)}<span>${prop.label}</span></button>`;
     }).join("")}</div>
-    <div class="form-footer"><button type="button" class="plain-button" data-action="clear-props" data-id="${id}" ${setup.props.length ? "" : "disabled"}>소품 비우기</button>
+    </section>
+    <div class="form-footer"><button type="button" class="plain-button" data-action="clear-props" data-id="${id}" ${tab === "props" && setup.props.length ? "" : "hidden"}>소품 비우기</button>
     <button type="button" class="primary-button" data-action="close">완료</button></div>`, focusSelector);
 }
 
 function booksForPlacement(slot) {
-  if (!slot || slot.books.length >= slot.room) return [];
-  return state.books.filter(book => !slot.books.some(item => item.id === book.id));
+  if (!slot) return [];
+  const space = placementSpace(slot);
+  const placed = new Set(slot.books.map(book => book.id));
+  return state.books.filter(book => !placed.has(book.id) && bookPitch(book) <= space);
+}
+
+function placementSpace(slot) {
+  const fixedWidth = slot.books.reduce((width, book) =>
+    state.placements?.[book.id] === slot.id ? width + bookPitch(book) : width, 0);
+  return slot.space - fixedWidth;
 }
 
 function placeBookSheet(id) {
-  if (!booksForPlacement(findSlot(id)).length) return;
+  const slot = findSlot(id);
+  if (!booksForPlacement(slot).length) return;
   showSheet("이 칸에 책 꽂기", `<form class="form sheet-form" data-form="place" data-id="${id}">
     <div class="sheet-fields">
-      ${bookPicker("옮길 책")}
+      ${bookPicker("옮길 책", null, true)}
       <p class="form-error" role="alert" hidden></p>
     </div>
     <div class="form-footer"><button type="button" class="secondary-button" data-action="decorate" data-id="${id}">돌아가기</button>
@@ -774,18 +822,167 @@ function placeBookSheet(id) {
 
 function savePlacement(form) {
   const { id } = form.dataset;
-  const bookId = new FormData(form).get("bookId");
+  const bookIds = selectedBookIds(form);
   const slot = findSlot(id);
-  if (!slot || slot.books.length >= slot.room) return issue(form, "이 칸에 남은 자리를 다시 확인해 주세요.");
-  if (!booksForPlacement(slot).some(book => book.id === bookId)) return issue(form, "검색 결과에서 옮길 책을 선택해 주세요.");
-  if (!commit(next => {
-    next.placements ||= {};
-    next.placements[bookId] = id;
-    for (const book of slot.books) next.placements[book.id] = id;
-  })) return;
+  if (!slot) return issue(form, "이 칸을 다시 열어 주세요.");
+  const available = new Map(booksForPlacement(slot).map(book => [book.id, book]));
+  const selected = bookIds.map(bookId => available.get(bookId));
+  if (!selected.length || selected.some(book => !book)) return issue(form, "검색 결과에서 옮길 책을 선택해 주세요.");
+  let remaining = placementSpace(slot) - selected.reduce((width, book) => width + bookPitch(book), 0);
+  if (remaining < 0) return issue(form, "선택한 책을 모두 꽂기에는 자리가 부족해요.");
+  if (!storePlacement(slot, selected, remaining)) return;
   render();
   decorationSheet(id);
 }
+
+function storePlacement(slot, selected, remaining) {
+  const { id } = slot;
+  const keep = new Set(selected.map(book => book.id));
+  for (const book of slot.books) {
+    if (state.placements?.[book.id] === id) keep.add(book.id);
+    else if (bookPitch(book) <= remaining) {
+      keep.add(book.id);
+      remaining -= bookPitch(book);
+    }
+  }
+  return commit(next => {
+    next.placements ||= {};
+    for (const [bookId, slotId] of Object.entries(next.placements)) {
+      if (slotId === id && !keep.has(bookId)) delete next.placements[bookId];
+    }
+    for (const bookId of keep) next.placements[bookId] = id;
+  });
+}
+
+function unplaceBook(slotId, id) {
+  const slot = findSlot(slotId);
+  if (!slot?.books.some(book => book.id === id)) return;
+  if (!commit(next => {
+    next.placements ||= {};
+    next.placements[id] = "off-shelf";
+  })) return;
+  render();
+  decorationSheet(slotId, "#cubby-tab-books");
+}
+
+function startShelfDrag(button) {
+  const book = bookById(button.dataset.id);
+  if (!book) return false;
+  const source = button.closest(".cubby").dataset.cubby;
+  const targets = new Set(lineup().filter(slot => slot.id !== source && bookPitch(book) <= placementSpace(slot)).map(slot => slot.id));
+  shelfDrag = { book, button, source, targets };
+  button.dataset.dragging = "";
+  return true;
+}
+
+function markShelfDrop(x, y) {
+  const cubby = document.elementFromPoint(x, y)?.closest("[data-cubby]");
+  shelfDrag.highlight?.removeAttribute("data-drop-target");
+  shelfDrag.highlight = shelfDrag.targets.has(cubby?.dataset.cubby) ? cubby : null;
+  shelfDrag.highlight?.setAttribute("data-drop-target", "");
+  return cubby?.dataset.cubby;
+}
+
+function endShelfDrag(target = "") {
+  if (!shelfDrag) return;
+  const { book, button, source, highlight, ghost } = shelfDrag;
+  shelfDrag = null;
+  button.removeAttribute("data-dragging");
+  highlight?.removeAttribute("data-drop-target");
+  ghost?.remove();
+  if (!target || target === source) return;
+  const slot = findSlot(target);
+  if (!slot) return;
+  const remaining = placementSpace(slot) - bookPitch(book);
+  if (remaining < 0) return notify("이 칸에 책이 들어갈 자리가 부족해요.");
+  if (storePlacement(slot, [book], remaining)) render();
+}
+
+function moveTouchBook(touch) {
+  const ghost = shelfDrag.ghost;
+  ghost.style.left = `${touch.clientX}px`;
+  ghost.style.top = `${touch.clientY}px`;
+  const distance = 44;
+  if (touch.clientY > window.innerHeight - distance) window.scrollBy(0, 9);
+  else if (touch.clientY < distance) window.scrollBy(0, -9);
+  return markShelfDrop(touch.clientX, touch.clientY);
+}
+
+function clearTouchBook() {
+  clearTimeout(touchBook?.timer);
+  touchBook = null;
+}
+
+main.addEventListener("dragstart", event => {
+  const button = event.target.closest(".spine-button");
+  if (!button) return;
+  if (touchBook || !startShelfDrag(button)) return event.preventDefault();
+  event.dataTransfer.setData("text/plain", button.dataset.id);
+  event.dataTransfer.effectAllowed = "move";
+});
+
+main.addEventListener("dragover", event => {
+  if (!shelfDrag) return;
+  const target = markShelfDrop(event.clientX, event.clientY);
+  if (!target || target === shelfDrag.source) return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect = shelfDrag.targets.has(target) ? "move" : "none";
+});
+
+main.addEventListener("drop", event => {
+  if (!shelfDrag) return;
+  event.preventDefault();
+  endShelfDrag(markShelfDrop(event.clientX, event.clientY));
+});
+
+main.addEventListener("dragend", () => endShelfDrag());
+
+main.addEventListener("touchstart", event => {
+  const button = event.target.closest(".spine-button");
+  if (!button || event.touches.length !== 1) return;
+  const touch = event.touches[0];
+  clearTouchBook();
+  touchBook = { x: touch.clientX, y: touch.clientY, timer: setTimeout(() => {
+    if (!button.isConnected || !startShelfDrag(button)) return;
+    const bounds = button.getBoundingClientRect();
+    const ghost = button.cloneNode(true);
+    ghost.classList.add("spine-drag-preview");
+    ghost.removeAttribute("data-action");
+    ghost.removeAttribute("data-dragging");
+    ghost.setAttribute("aria-hidden", "true");
+    ghost.tabIndex = -1;
+    ghost.style.width = `${bounds.width}px`;
+    ghost.style.height = `${bounds.height}px`;
+    shelfDrag.ghost = ghost;
+    document.body.append(ghost);
+    moveTouchBook(touch);
+  }, 250) };
+}, { passive: true });
+
+main.addEventListener("touchmove", event => {
+  if (!touchBook) return;
+  const touch = event.touches[0];
+  if (!shelfDrag?.ghost) {
+    if (event.touches.length > 1 || Math.hypot(touch.clientX - touchBook.x, touch.clientY - touchBook.y) > 8) clearTouchBook();
+    return;
+  }
+  event.preventDefault();
+  moveTouchBook(touch);
+}, { passive: false });
+
+main.addEventListener("touchend", event => {
+  if (!touchBook) return;
+  clearTouchBook();
+  if (!shelfDrag?.ghost) return;
+  event.preventDefault();
+  const { clientX, clientY } = event.changedTouches[0];
+  endShelfDrag(markShelfDrop(clientX, clientY));
+}, { passive: false });
+
+main.addEventListener("touchcancel", () => {
+  clearTouchBook();
+  if (shelfDrag?.ghost) endShelfDrag();
+});
 
 function editShelfSettings() {
   const currentLevels = shelfLevelCount();
@@ -903,14 +1100,20 @@ function editQuote(id, bookId) {
   </form>`);
 }
 
-function bookPicker(label, book) {
+function bookPicker(label, book, multiple = false) {
   return `<div class="book-picker">
     <label for="book-picker-search">${label}</label>
     <div class="sheet-search-field">${icon("search")}<input id="book-picker-search" type="search" role="combobox" aria-autocomplete="list" aria-controls="book-picker-results" aria-expanded="false" placeholder="책 제목이나 저자 검색" autocomplete="off" value="${html(book?.title)}"></div>
-    <input type="hidden" name="bookId" value="${html(book?.id)}">
-    <div id="book-picker-results" class="book-picker-results" role="listbox" aria-label="추천 도서" hidden></div>
+    ${multiple ? `<output class="field-hint" id="placement-count">0권 선택</output>
+      <ul id="placement-books" class="placement-books" aria-label="선택한 책" hidden></ul>`
+    : `<input type="hidden" name="bookId" value="${html(book?.id)}">`}
+    <div id="book-picker-results" class="book-picker-results" role="listbox" aria-label="추천 도서" ${multiple ? 'aria-multiselectable="true"' : ""} hidden></div>
     <p id="book-picker-no-results" class="field-hint" role="status" hidden>검색에 맞는 책이 없어요.</p>
   </div>`;
+}
+
+function selectedBookIds(form) {
+  return [...new Set(new FormData(form).getAll("bookId").filter(Boolean))];
 }
 
 function toggleBookPickerResults(input, open) {
@@ -932,19 +1135,46 @@ function suggestBooks(input) {
       - Number(first.title.toLocaleLowerCase("ko").startsWith(query)));
   }
   const list = form.querySelector("#book-picker-results");
-  const selected = form.elements.bookId.value;
+  const selected = selectedBookIds(form);
   list.innerHTML = books.slice(0, 8).map(book => `<button type="button" role="option" tabindex="-1" id="book-option-${html(book.id)}"
-    aria-selected="${selected === book.id}" data-action="pick-book" data-id="${html(book.id)}">
+    aria-selected="${selected.includes(book.id)}" data-action="pick-book" data-id="${html(book.id)}">
     <strong>${html(book.title)}</strong><small>${html([book.author, book.publisher].filter(Boolean).join(" · "))}</small>
   </button>`).join("");
   toggleBookPickerResults(input, books.length > 0);
   form.querySelector("#book-picker-no-results").hidden = books.length > 0;
 }
 
+function togglePlacementBook(input, book) {
+  const form = input.form;
+  const selected = selectedBookIds(form);
+  const removing = selected.includes(book.id);
+  const ids = removing ? selected.filter(id => id !== book.id) : [...selected, book.id];
+  if (!removing) {
+    const slot = findSlot(form.dataset.id);
+    const width = ids.reduce((total, id) => total + bookPitch(bookById(id)), 0);
+    if (!slot || width > placementSpace(slot)) return issue(form, "선택한 책을 모두 꽂기에는 자리가 부족해요.");
+  }
+  const list = form.querySelector("#placement-books");
+  list.innerHTML = ids.map(id => {
+    const title = html(bookById(id)?.title);
+    return `<li><input type="hidden" name="bookId" value="${html(id)}"><button type="button" data-action="pick-book" data-id="${html(id)}" aria-label="${title} 선택 해제"><span>${title}</span>${icon("close")}</button></li>`;
+  }).join("");
+  list.hidden = !ids.length;
+  form.querySelector("#placement-count").value = `${ids.length}권 선택`;
+  issue(form, "");
+  if (!removing) input.value = "";
+  input.focus({ preventScroll: true });
+  suggestBooks(input);
+}
+
 function pickBook(id) {
   const book = bookById(id);
   const input = sheet.querySelector("#book-picker-search");
   if (!book || !input) return;
+  if (input.form.dataset.form === "place") {
+    togglePlacementBook(input, book);
+    return;
+  }
   input.value = book.title;
   input.form.elements.bookId.value = id;
   toggleBookPickerResults(input, false);
@@ -976,7 +1206,11 @@ function handleBookPickerKeys(event) {
   }
   const next = key === "ArrowDown" ? (active + 1) % options.length : (active > 0 ? active - 1 : options.length - 1);
   input.setAttribute("aria-activedescendant", options[next].id);
-  options.forEach((option, index) => option.setAttribute("aria-selected", String(index === next)));
+  const multiple = input.form.dataset.form === "place";
+  options.forEach((option, index) => {
+    option.toggleAttribute("data-active", index === next);
+    if (!multiple) option.setAttribute("aria-selected", String(index === next));
+  });
   options[next].scrollIntoView({ block: "nearest" });
 }
 
@@ -1221,10 +1455,10 @@ function saveRating(rating) {
 
 function updateDecoration(id, action, value) {
   const scrollTop = sheet.querySelector(".prop-grid")?.scrollTop || 0;
-  const [caseNumber, index] = id.split("-").map(Number);
-  const before = setupFor(id, index, caseNumber);
+  const index = Number(id.split("-")[1]);
+  const before = setupFor(id, index);
   const props = action === "clear-props" ? [] : action === "prop"
-    ? before.props.includes(value) ? before.props.filter(prop => prop !== value) : [...before.props, value]
+    ? before.props.includes(value) ? [] : [value]
     : before.props;
   if (!commit(next => {
     next.arrangement ||= {};
@@ -1232,7 +1466,7 @@ function updateDecoration(id, action, value) {
   })) return;
   render();
   const selector = value ? `[data-action="${action}"][data-value="${value}"]` : "";
-  decorationSheet(id, selector);
+  decorationSheet(id, selector, action === "side" ? "books" : "props");
   const grid = sheet.querySelector(".prop-grid");
   if (grid) grid.scrollTop = scrollTop;
 }
@@ -1254,6 +1488,7 @@ document.addEventListener("click", event => {
     }
     case "go": navigate(view); break;
     case "back": navigate(detailReturn); break;
+    case "library-page": showLibraryPage(Number(value)); break;
     case "layout":
       if (commit(next => { next.layout = value; })) {
         render();
@@ -1274,9 +1509,11 @@ document.addEventListener("click", event => {
     case "edit-quote": editQuote(id); break;
     case "pick-book": pickBook(id); break;
     case "decorate": decorationSheet(id); break;
+    case "cubby-tab": decorationSheet(id, `#cubby-tab-${value}`, value); break;
+    case "unplace-book": unplaceBook(button.dataset.slot, id); break;
     case "prop-category":
       propCategory = value;
-      decorationSheet(id, `[data-action="prop-category"][data-value="${value}"]`);
+      decorationSheet(id, `[data-action="prop-category"][data-value="${value}"]`, "props");
       break;
     case "place-book": placeBookSheet(id); break;
     case "shelf-settings": editShelfSettings(); break;
@@ -1323,13 +1560,22 @@ main.addEventListener("input", event => {
   }
   if (!event.target.matches("[data-search]")) return;
   query = event.target.value;
+  if (current === "library") {
+    libraryQuery = query;
+    libraryPage = 1;
+  }
   main.querySelector("#results").innerHTML = current === "library" ? bookResults() : quoteResults();
 });
 
 main.addEventListener("change", event => {
   if (event.target.matches("[data-category-filter]")) {
     categoryFilters[current] = event.target.value;
+    if (current === "library") libraryPage = 1;
     main.querySelector("#results").innerHTML = current === "library" ? bookResults() : quoteResults();
+    return;
+  }
+  if (event.target.id === "library-page") {
+    showLibraryPage(Number(event.target.value));
     return;
   }
   if (event.target.id === "stats-year") {
@@ -1348,6 +1594,7 @@ main.addEventListener("change", event => {
   }
   if (event.target.id !== "sort") return;
   sort = event.target.value;
+  libraryPage = 1;
   main.querySelector("#results").innerHTML = bookResults();
 });
 
@@ -1390,14 +1637,15 @@ sheet.addEventListener("focusin", event => {
 });
 
 sheet.addEventListener("focusout", event => {
-  if (event.target.id === "book-picker-search" && event.relatedTarget && !event.target.closest(".book-picker").contains(event.relatedTarget)) {
+  if (event.target.id === "book-picker-search" && event.relatedTarget && event.relatedTarget !== sheet
+    && !event.target.closest(".book-picker").contains(event.relatedTarget)) {
     toggleBookPickerResults(event.target, false);
   }
 });
 
 sheet.addEventListener("input", event => {
   if (event.target.id === "book-picker-search") {
-    event.target.form.elements.bookId.value = "";
+    if (event.target.form.dataset.form !== "place") event.target.form.elements.bookId.value = "";
     suggestBooks(event.target);
   }
 });
@@ -1424,6 +1672,13 @@ sheet.addEventListener("keydown", event => {
   if (tab && ["ArrowLeft", "ArrowRight"].includes(event.key)) {
     event.preventDefault();
     switchBookMode(tab.closest("form"), tab.dataset.value === "search" ? "manual" : "search");
+    return;
+  }
+  const cubbyTab = event.target.closest('[role="tab"][data-action="cubby-tab"]');
+  if (cubbyTab && ["ArrowLeft", "ArrowRight"].includes(event.key)) {
+    event.preventDefault();
+    const value = cubbyTab.dataset.value === "books" ? "props" : "books";
+    decorationSheet(cubbyTab.dataset.id, `#cubby-tab-${value}`, value);
     return;
   }
   if (event.target.id !== "aladin-item" || event.key !== "Enter" || event.isComposing) return;
