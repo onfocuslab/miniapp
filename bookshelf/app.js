@@ -37,8 +37,7 @@ const propSheets = [
     ["bowl", "토기 볼", 44, 31, "home"],
     ["round-boxes", "원형 상자", 64, 16, "home"],
   ] },
-  { sprite: "extras", columns: 2, rows: 1, items: [
-    ["cup", "금속 컵", 44, 15, "home"],
+  { sprite: "extras", columns: 2, rows: 1, firstTile: 1, items: [
     ["jar", "뚜껑 단지", 51, 15, "home"],
   ] },
   { sprite: "decor", columns: 4, rows: 2, items: [
@@ -63,12 +62,21 @@ const propSheets = [
     ["fox", "우비 입은 여우", 67, 13, "miniatures"],
     ["astronaut", "우주비행사", 67, 13, "miniatures"],
   ] },
+  { sprite: "bunny", columns: 1, rows: 1, items: [
+    ["bunny", "토끼 인형", 59, 1, "miniatures"],
+  ] },
 ];
-const decorations = propSheets.flatMap(({ sprite, columns, rows, items }) => items.map(([id, label, width, ground, category], index) => ({
-  id, label, width, ground, category, sprite,
-  x: (index % columns) * 100 / (columns - 1),
-  y: rows > 1 ? Math.floor(index / columns) * 100 / (rows - 1) : 0,
-})));
+const decorations = propSheets.flatMap(({ sprite, columns, rows, firstTile = 0, items }) =>
+  items.map(([id, label, width, ground, category], index) => {
+    const tile = firstTile + index;
+    return {
+      id, label, width, ground, category, sprite,
+      x: columns > 1 ? (tile % columns) * 100 / (columns - 1) : 0,
+      y: rows > 1 ? Math.floor(tile / columns) * 100 / (rows - 1) : 0,
+    };
+  }),
+);
+const decorationIds = new Set(decorations.map(prop => prop.id));
 const rows = [
   { y: 47, floor: 320, divider: [398, 414] },
   { y: 341, floor: 585, divider: [666, 688] },
@@ -86,6 +94,7 @@ const roomRows = [
 const roomScene = {
   src: "reading-room.webp", width: 390, height: 844, rows: roomRows,
   left: 66.79, right: 334.31, padding: 2, cut: 357, ambientCut: 368, step: 103.4, carpet: 724,
+  baseboard: { top: 640, height: 8, textureTop: 632 },
 };
 const spareScene = {
   src: "oak-bookcase.webp", width: 1086, height: 1448, rows,
@@ -97,10 +106,10 @@ const cubbies = [
   { target: 3, limit: 7, propLimit: 2, side: "left", props: ["frame", "candles"] },
   { target: 0, limit: 5, propLimit: 1, side: "left", props: ["succulent"] },
   { target: 0, limit: 5, propLimit: 1, side: "left", props: ["sphere"] },
-  { target: 4, limit: 8, propLimit: 2, side: "left", props: ["succulent", "cup"] },
+  { target: 4, limit: 8, propLimit: 2, side: "left", props: ["succulent"] },
   { target: 0, limit: 7, propLimit: 2, side: "right", props: ["jar", "bowl"] },
   { target: 0, limit: 5, propLimit: 1, side: "left", props: ["pothos"] },
-  { target: 0, limit: 5, propLimit: 1, side: "right", props: ["cup"] },
+  { target: 0, limit: 5, propLimit: 1, side: "right", props: [] },
   { target: 0, limit: 7, propLimit: 2, side: "left", props: ["round-boxes"] },
   { target: 0, limit: 5, propLimit: 1, side: "left", props: [] },
   { target: 0, limit: 8, propLimit: 2, side: "left", props: [] },
@@ -243,8 +252,10 @@ function propArt(prop) {
 }
 
 function setupFor(id, index, caseNumber) {
+  const saved = state.arrangement?.[id];
+  if (saved) return { ...saved, props: saved.props.filter(prop => decorationIds.has(prop)) };
   const defaults = cubbies[index];
-  return state.arrangement?.[id] || { side: defaults.side, props: caseNumber === 0 ? defaults.props : [] };
+  return { side: defaults.side, props: caseNumber === 0 ? defaults.props : [] };
 }
 
 function spine(book) {
@@ -340,8 +351,12 @@ function cabinet(slots, caseNumber, levels) {
       ${pictureBands(scene, levels, height, scene.ambientCut || scene.cut)}
       ${room ? `<div class="scene-wood">${pictureBands(scene, levels, height, scene.cut)}</div>` : ""}
     </div>`;
+  // Continue the neighboring wood grain over the white strip inside the bottom cubbies.
+  const baseboard = scene.baseboard;
+  const grain = baseboard ? `<div class="scene-bottom-grain" aria-hidden="true" style="top:${(baseboard.top + (levels - 5) * scene.step) / height * 100}%;height:${baseboard.height / height * 100}%;background-size:100% ${scene.height / baseboard.height * 100}%;background-position:0 ${baseboard.textureTop / (scene.height - baseboard.height) * 100}%"></div>` : "";
   return `<div class="shelf-scene${room ? " shelf-scene--room" : ""}" style="--scene-aspect:${scene.width} / ${height}" data-levels="${levels}" aria-label="${caseNumber + 1}번 원목 책장">
     ${photo}
+    ${grain}
     ${slots.map(slot => {
       const rowIndex = Math.floor(slot.position / 2);
       const sourceIndex = slot.index >= 10 ? 2 : Math.floor(slot.index / 2);
