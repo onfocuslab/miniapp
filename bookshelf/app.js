@@ -112,7 +112,7 @@ const slotOrders = {
 };
 
 const key = "oak-bookshelf.v1";
-const exampleVersion = 2;
+const exampleVersion = 3;
 const previousExampleIds = new Set(previousExampleBooks.map(book => book.id));
 const bookCatalog = [...initialBooks, ...previousExampleBooks];
 const localCatalogServer = location.hostname === "127.0.0.1" && location.port === "4178";
@@ -152,21 +152,23 @@ function getState() {
 
 function replaceExamples(saved) {
   const quotedBooks = new Set(saved.quotes.map(quote => quote.bookId));
-  const originalCount = saved.books.length;
-  saved.books = saved.books.filter(book =>
-    !previousExampleIds.has(book.id) || quotedBooks.has(book.id)
+  const retired = saved.books.filter(book => previousExampleIds.has(book.id));
+  const withRecords = retired.filter(book =>
+    quotedBooks.has(book.id)
     || ["startedOn", "finishedOn", "readPages"].some(field => Object.hasOwn(book, field)),
   );
-  if (saved.books.length < originalCount) {
+  if (withRecords.length) saved.archivedExamples = withRecords;
+  saved.books = saved.books.filter(book => !previousExampleIds.has(book.id));
+  // Install the new examples once so a later upgrade respects deliberate deletions.
+  if ((saved.exampleVersion || 0) < 2 && retired.length) {
     const examples = initialBooks.filter(example => !saved.books.some(book =>
       aladinNumber(book.aladin) === aladinNumber(example.aladin)
       || (book.title === example.title && book.publisher === example.publisher),
     ));
     saved.books.unshift(...structuredClone(examples));
-    const remainingIds = new Set(saved.books.map(book => book.id));
-    for (const id of Object.keys(saved.placements || {})) {
-      if (previousExampleIds.has(id) && !remainingIds.has(id)) delete saved.placements[id];
-    }
+  }
+  for (const id of Object.keys(saved.placements || {})) {
+    if (previousExampleIds.has(id)) delete saved.placements[id];
   }
   saved.exampleVersion = exampleVersion;
 }
@@ -200,7 +202,11 @@ function icon(name) {
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]}</svg>`;
 }
 
-function bookById(id) { return state.books.find(book => book.id === id); }
+function bookCollection(library, id) {
+  return library.archivedExamples?.some(book => book.id === id) ? library.archivedExamples : library.books;
+}
+
+function bookById(id) { return bookCollection(state, id).find(book => book.id === id); }
 
 function renderHeader() {
   const stats = current === "shelf" ? "칸을 누르면 소품을 바꿀 수 있어요"
@@ -561,7 +567,7 @@ function savePlacement(form) {
   const { id } = form.dataset;
   const bookId = new FormData(form).get("bookId");
   const slot = findSlot(id);
-  if (!bookById(bookId) || !slot || slot.books.length >= slot.room) return issue(form, "이 칸에 남은 자리를 다시 확인해 주세요.");
+  if (!state.books.some(book => book.id === bookId) || !slot || slot.books.length >= slot.room) return issue(form, "이 칸에 남은 자리를 다시 확인해 주세요.");
   if (!commit(next => {
     next.placements ||= {};
     next.placements[bookId] = id;
@@ -651,12 +657,12 @@ function switchBookMode(form, mode) {
 
 function editQuote(id, bookId) {
   const quote = state.quotes.find(item => item.id === id);
-  if (!state.books.length) {
+  const book = bookById(quote?.bookId || bookId);
+  if (!state.books.length && !book) {
     showSheet("문장 추가", `<p class="sheet-copy">문장을 남길 책을 먼저 추가해 주세요.</p>
       <div class="form-footer"><button class="primary-button" type="button" data-action="edit-book">책 추가</button></div>`);
     return;
   }
-  const book = bookById(quote?.bookId || bookId);
   showSheet(quote ? "문장 수정" : "문장 추가", `<form class="form" data-form="quote" data-id="${quote?.id || ""}">
     <div class="quote-book-picker">
       <label for="quote-book-search">책</label>
@@ -897,8 +903,10 @@ async function saveBook(form) {
     shortTitle: existing?.title === title ? existing.shortTitle : "",
   };
   if (!commit(next => {
-    if (next.books.some(item => item.id === id)) next.books = next.books.map(item => item.id === id ? book : item);
-    else next.books.push(book);
+    const books = bookCollection(next, id);
+    const index = books.findIndex(item => item.id === id);
+    if (index === -1) books.push(book);
+    else books[index] = book;
   })) return;
   sheet.close();
   render();
@@ -937,14 +945,14 @@ function saveProgress(section, value) {
   const readPages = showProgress(section, value);
   const date = todayDate();
   if (!commit(next => {
-    next.books = next.books.map(book => {
-      if (book.id !== selection) return book;
-      const previous = book.readPages ?? book.pages;
-      const startedOn = book.startedOn || (previous === 0 && readPages > 0 && !book.finishedOn ? date : "");
-      const newlyFinished = previous < book.pages && readPages === book.pages && (!startedOn || startedOn <= date);
-      const finishedOn = book.finishedOn || (newlyFinished ? date : "");
-      return { ...book, readPages, startedOn, finishedOn };
-    });
+    const book = bookCollection(next, selection).find(item => item.id === selection);
+    if (!book) return;
+    const previous = book.readPages ?? book.pages;
+    const startedOn = book.startedOn || (previous === 0 && readPages > 0 && !book.finishedOn ? date : "");
+    const newlyFinished = previous < book.pages && readPages === book.pages && (!startedOn || startedOn <= date);
+    book.readPages = readPages;
+    book.startedOn = startedOn;
+    book.finishedOn = book.finishedOn || (newlyFinished ? date : "");
   })) {
     const book = bookById(selection);
     showProgress(section, book.readPages ?? book.pages);
@@ -1022,7 +1030,9 @@ document.addEventListener("click", event => {
     case "confirm-quote": askDelete("quote", id); break;
     case "delete-book":
       if (commit(next => {
-        next.books = next.books.filter(book => book.id !== id);
+        const books = bookCollection(next, id);
+        const index = books.findIndex(book => book.id === id);
+        if (index !== -1) books.splice(index, 1);
         next.quotes = next.quotes.filter(quote => quote.bookId !== id);
         if (next.placements) delete next.placements[id];
       })) { sheet.close(); navigate("library"); notify("책을 지웠어요."); }
