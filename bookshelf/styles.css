@@ -639,13 +639,14 @@ body:has(#sheet[open]) { overflow: hidden; }
 .lookup-results button { grid-template-columns: 33px minmax(0, 1fr) 16px; padding: 7px 9px; }
 .lookup-results button img { width: 30px; height: 44px; object-fit: cover; background: var(--soft); border-radius: 2px; }
 .lookup-results button strong { font-size: 13px; }
-.quote-book-picker { display: grid; gap: 5px; }
-.quote-book-results { max-height: min(200px, 26dvh); overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
-.quote-book-results button { display: grid; gap: 3px; width: 100%; min-height: 44px; padding: 8px 10px; border: 0; background: white; text-align: left; }
-.quote-book-results button + button { border-top: 1px solid var(--line); }
-.quote-book-results button:is(:hover, [aria-selected="true"]) { background: var(--soft); }
-.quote-book-results strong { font-size: 13px; font-weight: 600; }
-.quote-book-results small { color: var(--subtle); font-size: 12px; }
+.book-picker { display: grid; gap: 5px; }
+.book-picker + .form-error { margin-top: 8px; }
+.book-picker-results { max-height: min(200px, 26dvh); overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+.book-picker-results button { display: grid; gap: 3px; width: 100%; min-height: 44px; padding: 8px 10px; border: 0; background: white; text-align: left; overflow-wrap: anywhere; }
+.book-picker-results button + button { border-top: 1px solid var(--line); }
+.book-picker-results button:is(:hover, [aria-selected="true"]) { background: var(--soft); }
+.book-picker-results strong { font-size: 13px; font-weight: 600; }
+.book-picker-results small { color: var(--subtle); font-size: 12px; }
 .prop-categories { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 10px; }
 .prop-categories button { justify-content: center; min-height: 38px; padding: 0 3px; }
 .prop-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 8px 6px; max-height: 29dvh; overflow: auto; }

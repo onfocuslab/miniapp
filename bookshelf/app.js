@@ -745,24 +745,29 @@ function decorationSheet(id, focusSelector = "") {
     <button type="button" class="primary-button" data-action="close">완료</button></div>`, focusSelector);
 }
 
+function booksForPlacement(slot) {
+  if (!slot || slot.books.length >= slot.room) return [];
+  return state.books.filter(book => !slot.books.some(item => item.id === book.id));
+}
+
 function placeBookSheet(id) {
-  const slot = findSlot(id);
-  if (!slot || slot.books.length >= slot.room) return;
-  const options = state.books.filter(book => !slot.books.some(item => item.id === book.id));
-  if (!options.length) return;
-  showSheet("이 칸에 책 꽂기", `<form class="form" data-form="place" data-id="${id}">
-    <label>옮길 책<select name="bookId">${options.map(book => `<option value="${book.id}">${html(book.title)}</option>`).join("")}</select></label>
-    <p class="form-error" role="alert" hidden></p>
+  if (!booksForPlacement(findSlot(id)).length) return;
+  showSheet("이 칸에 책 꽂기", `<form class="form sheet-form" data-form="place" data-id="${id}">
+    <div class="sheet-fields">
+      ${bookPicker("옮길 책")}
+      <p class="form-error" role="alert" hidden></p>
+    </div>
     <div class="form-footer"><button type="button" class="secondary-button" data-action="decorate" data-id="${id}">돌아가기</button>
     <button type="submit" class="primary-button">이 칸에 꽂기</button></div>
-  </form>`);
+  </form>`, "#book-picker-search");
 }
 
 function savePlacement(form) {
   const { id } = form.dataset;
   const bookId = new FormData(form).get("bookId");
   const slot = findSlot(id);
-  if (!state.books.some(book => book.id === bookId) || !slot || slot.books.length >= slot.room) return issue(form, "이 칸에 남은 자리를 다시 확인해 주세요.");
+  if (!slot || slot.books.length >= slot.room) return issue(form, "이 칸에 남은 자리를 다시 확인해 주세요.");
+  if (!booksForPlacement(slot).some(book => book.id === bookId)) return issue(form, "검색 결과에서 옮길 책을 선택해 주세요.");
   if (!commit(next => {
     next.placements ||= {};
     next.placements[bookId] = id;
@@ -877,13 +882,7 @@ function editQuote(id, bookId) {
   }
   showSheet(quote ? "문장 수정" : "문장 추가", `<form class="form sheet-form" data-form="quote" data-id="${quote?.id || ""}">
     <div class="sheet-fields quote-fields">
-    <div class="quote-book-picker">
-      <label for="quote-book-search">책</label>
-      <div class="sheet-search-field">${icon("search")}<input id="quote-book-search" type="search" role="combobox" aria-autocomplete="list" aria-controls="quote-book-results" aria-expanded="false" placeholder="책 제목이나 저자 검색" autocomplete="off" value="${html(book?.title)}"></div>
-      <input type="hidden" name="bookId" value="${html(book?.id)}">
-      <div id="quote-book-results" class="quote-book-results" role="listbox" aria-label="추천 도서" hidden></div>
-      <p id="quote-book-no-results" class="field-hint" role="status" hidden>검색에 맞는 책이 없어요.</p>
-    </div>
+    ${bookPicker("책", book)}
     <label><span id="quote-label">문장</span><textarea name="text" aria-labelledby="quote-label" required rows="4" maxlength="1000" placeholder="기억하고 싶은 문장을 적어 보세요.">${html(quote?.text)}</textarea></label>
     <label class="quote-page-field"><span>쪽수 <span class="optional">(선택)</span></span><input name="page" type="number" min="1" max="99999" value="${quote?.page || ""}"></label>
     <p class="form-error" role="alert" hidden></p>
@@ -893,62 +892,75 @@ function editQuote(id, bookId) {
   </form>`);
 }
 
-function toggleQuoteBookResults(input, open) {
-  input.setAttribute("aria-expanded", String(open));
-  input.removeAttribute("aria-activedescendant");
-  input.form.querySelector("#quote-book-results").hidden = !open;
-  input.form.querySelector("#quote-book-no-results").hidden = true;
+function bookPicker(label, book) {
+  return `<div class="book-picker">
+    <label for="book-picker-search">${label}</label>
+    <div class="sheet-search-field">${icon("search")}<input id="book-picker-search" type="search" role="combobox" aria-autocomplete="list" aria-controls="book-picker-results" aria-expanded="false" placeholder="책 제목이나 저자 검색" autocomplete="off" value="${html(book?.title)}"></div>
+    <input type="hidden" name="bookId" value="${html(book?.id)}">
+    <div id="book-picker-results" class="book-picker-results" role="listbox" aria-label="추천 도서" hidden></div>
+    <p id="book-picker-no-results" class="field-hint" role="status" hidden>검색에 맞는 책이 없어요.</p>
+  </div>`;
 }
 
-function suggestQuoteBooks(input) {
+function toggleBookPickerResults(input, open) {
+  input.setAttribute("aria-expanded", String(open));
+  input.removeAttribute("aria-activedescendant");
+  input.form.querySelector("#book-picker-results").hidden = !open;
+  input.form.querySelector("#book-picker-no-results").hidden = true;
+}
+
+function suggestBooks(input) {
   const query = input.value.trim().toLocaleLowerCase("ko");
-  const books = state.books.slice().reverse().filter(book =>
+  const form = input.form;
+  const candidates = form.dataset.form === "place" ? booksForPlacement(findSlot(form.dataset.id)) : state.books;
+  const books = candidates.slice().reverse().filter(book =>
     [book.title, book.author, book.publisher].some(text => text?.toLocaleLowerCase("ko").includes(query))
   );
   if (query) {
     books.sort((first, second) => Number(second.title.toLocaleLowerCase("ko").startsWith(query))
       - Number(first.title.toLocaleLowerCase("ko").startsWith(query)));
   }
-  const list = input.form.querySelector("#quote-book-results");
-  const selected = input.form.elements.bookId.value;
-  list.innerHTML = books.slice(0, 8).map(book => `<button type="button" role="option" tabindex="-1" id="quote-book-${html(book.id)}"
-    aria-selected="${selected === book.id}" data-action="pick-quote-book" data-id="${html(book.id)}">
+  const list = form.querySelector("#book-picker-results");
+  const selected = form.elements.bookId.value;
+  list.innerHTML = books.slice(0, 8).map(book => `<button type="button" role="option" tabindex="-1" id="book-option-${html(book.id)}"
+    aria-selected="${selected === book.id}" data-action="pick-book" data-id="${html(book.id)}">
     <strong>${html(book.title)}</strong><small>${html([book.author, book.publisher].filter(Boolean).join(" · "))}</small>
   </button>`).join("");
-  toggleQuoteBookResults(input, books.length > 0);
-  input.form.querySelector("#quote-book-no-results").hidden = books.length > 0;
+  toggleBookPickerResults(input, books.length > 0);
+  form.querySelector("#book-picker-no-results").hidden = books.length > 0;
 }
 
-function pickQuoteBook(id) {
+function pickBook(id) {
   const book = bookById(id);
-  const input = sheet.querySelector("#quote-book-search");
+  const input = sheet.querySelector("#book-picker-search");
   if (!book || !input) return;
   input.value = book.title;
   input.form.elements.bookId.value = id;
-  toggleQuoteBookResults(input, false);
-  input.form.elements.text.focus({ preventScroll: true });
+  toggleBookPickerResults(input, false);
+  const next = input.form.elements.text || input.form.querySelector('[type="submit"]');
+  next.focus({ preventScroll: true });
 }
 
-function handleQuoteBookKeys(event) {
+function handleBookPickerKeys(event) {
   const input = event.target;
   const { key } = event;
   if (event.isComposing) return;
   if (key === "Escape" && input.getAttribute("aria-expanded") === "true") {
     event.preventDefault();
-    toggleQuoteBookResults(input, false);
+    toggleBookPickerResults(input, false);
     return;
   }
   if (!["ArrowDown", "ArrowUp", "Enter"].includes(key)) return;
   if (input.getAttribute("aria-expanded") !== "true") {
     if (key === "Enter") return;
-    suggestQuoteBooks(input);
+    suggestBooks(input);
   }
-  const options = [...input.form.querySelectorAll("#quote-book-results [role=option]")];
+  const options = [...input.form.querySelectorAll("#book-picker-results [role=option]")];
   if (!options.length) return;
   event.preventDefault();
   const active = options.findIndex(option => option.id === input.getAttribute("aria-activedescendant"));
   if (key === "Enter") {
-    pickQuoteBook(options[Math.max(0, active)].dataset.id);
+    pickBook(options[Math.max(0, active)].dataset.id);
     return;
   }
   const next = key === "ArrowDown" ? (active + 1) % options.length : (active > 0 ? active - 1 : options.length - 1);
@@ -1249,7 +1261,7 @@ document.addEventListener("click", event => {
     case "import-result": importBook(button, id); break;
     case "new-quote": editQuote("", id); break;
     case "edit-quote": editQuote(id); break;
-    case "pick-quote-book": pickQuoteBook(id); break;
+    case "pick-book": pickBook(id); break;
     case "decorate": decorationSheet(id); break;
     case "prop-category":
       propCategory = value;
@@ -1368,19 +1380,19 @@ sheet.addEventListener("submit", async event => {
 });
 
 sheet.addEventListener("focusin", event => {
-  if (event.target.id === "quote-book-search") suggestQuoteBooks(event.target);
+  if (event.target.id === "book-picker-search") suggestBooks(event.target);
 });
 
 sheet.addEventListener("focusout", event => {
-  if (event.target.id === "quote-book-search" && event.relatedTarget && !event.target.closest(".quote-book-picker").contains(event.relatedTarget)) {
-    toggleQuoteBookResults(event.target, false);
+  if (event.target.id === "book-picker-search" && event.relatedTarget && !event.target.closest(".book-picker").contains(event.relatedTarget)) {
+    toggleBookPickerResults(event.target, false);
   }
 });
 
 sheet.addEventListener("input", event => {
-  if (event.target.id === "quote-book-search") {
+  if (event.target.id === "book-picker-search") {
     event.target.form.elements.bookId.value = "";
-    suggestQuoteBooks(event.target);
+    suggestBooks(event.target);
   }
 });
 
@@ -1398,8 +1410,8 @@ sheet.addEventListener("change", event => {
 });
 
 sheet.addEventListener("keydown", event => {
-  if (event.target.id === "quote-book-search") {
-    handleQuoteBookKeys(event);
+  if (event.target.id === "book-picker-search") {
+    handleBookPickerKeys(event);
     return;
   }
   const tab = event.target.closest('[role="tab"][data-action="book-mode"]');
@@ -1414,8 +1426,8 @@ sheet.addEventListener("keydown", event => {
 });
 
 sheet.addEventListener("click", event => {
-  const bookSearch = sheet.querySelector('#quote-book-search[aria-expanded="true"]');
-  if (bookSearch && !event.target.closest(".quote-book-picker")) toggleQuoteBookResults(bookSearch, false);
+  const bookSearch = sheet.querySelector('#book-picker-search[aria-expanded="true"]');
+  if (bookSearch && !event.target.closest(".book-picker")) toggleBookPickerResults(bookSearch, false);
   if (event.target !== sheet) return;
   const bounds = sheet.getBoundingClientRect();
   if (event.clientY < bounds.top || event.clientY > bounds.bottom || event.clientX < bounds.left || event.clientX > bounds.right) sheet.close();
