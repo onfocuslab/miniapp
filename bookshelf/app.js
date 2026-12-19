@@ -124,7 +124,7 @@ const slotOrders = {
 };
 
 const key = "oak-bookshelf.v1";
-const exampleVersion = 3;
+const exampleVersion = 4;
 const previousExampleIds = new Set(previousExampleBooks.map(book => book.id));
 const bookCatalog = [...initialBooks, ...previousExampleBooks];
 const localCatalogServer = location.hostname === "127.0.0.1" && location.port === "4178";
@@ -153,8 +153,12 @@ function getState() {
   try {
     const saved = JSON.parse(localStorage.getItem(key));
     if (Array.isArray(saved?.books) && Array.isArray(saved?.quotes)) {
-      if (saved.exampleVersion === exampleVersion) return saved;
-      replaceExamples(saved);
+      if (saved.exampleVersion >= exampleVersion) return saved;
+      if ((saved.exampleVersion || 0) < 3) replaceExamples(saved);
+      if (!saved.quotes.length) {
+        saved.quotes = structuredClone(initialQuotes.filter(quote => saved.books.some(book => book.id === quote.bookId)));
+      }
+      saved.exampleVersion = exampleVersion;
       try {
         localStorage.setItem(key, JSON.stringify(saved));
       } catch {
@@ -163,7 +167,7 @@ function getState() {
       return saved;
     }
   } catch {}
-  return { books: structuredClone(initialBooks), quotes: [], arrangement: {}, layout: "covers", exampleVersion };
+  return { books: structuredClone(initialBooks), quotes: structuredClone(initialQuotes), arrangement: {}, layout: "covers", exampleVersion };
 }
 
 function replaceExamples(saved) {
@@ -186,7 +190,6 @@ function replaceExamples(saved) {
   for (const id of Object.keys(saved.placements || {})) {
     if (previousExampleIds.has(id)) delete saved.placements[id];
   }
-  saved.exampleVersion = exampleVersion;
 }
 
 function commit(update) {
@@ -236,9 +239,13 @@ function renderShelfQuote(show = state.showShelfQuote !== false) {
   const quote = current === "shelf" && show
     ? state.quotes.find(entry => entry.id === featuredQuoteId) || pickShelfQuote()
     : null;
+  const book = quote && bookById(quote.bookId);
   shelfQuote.hidden = !quote;
   shelfQuote.innerHTML = quote
-    ? `<button type="button" data-action="featured-quote" data-id="${html(quote.id)}"><span>“${html(quote.text.trim())}”</span></button>`
+    ? `<button type="button" data-action="featured-quote" data-id="${html(quote.id)}">
+      <span class="shelf-quote-text">“${html(quote.text.trim())}”</span>
+      ${book ? `<span class="shelf-quote-book">『${html(book.title)}』</span>` : ""}
+    </button>`
     : "";
 }
 
@@ -295,7 +302,7 @@ function spine(book) {
 }
 
 function shelfLevelCount() {
-  return shelfLevels.includes(state.levels) ? state.levels : 5;
+  return shelfLevels.includes(state.levels) ? state.levels : shelfLevels[0];
 }
 
 function makeCabinet(caseNumber, slotOrder) {

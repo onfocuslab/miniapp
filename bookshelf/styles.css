@@ -42,7 +42,7 @@ svg { display: block; width: 20px; height: 20px; flex: none; }
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.app { position: relative; width: min(100%, var(--width)); min-height: 100dvh; margin-inline: auto; }
+.app { --room-width: min(100vw, var(--width)); position: relative; width: min(100%, var(--width)); min-height: 100dvh; margin-inline: auto; }
 .topbar {
   position: relative;
   z-index: 3;
@@ -146,13 +146,18 @@ main[data-view="shelf"] {
   background: transparent;
   color: #2e2b28;
 }
-.app:has(.shelf-quote:not([hidden])) { --shelf-wall-top: 130px; }
+.app:has(.shelf-quote:not([hidden])) { --shelf-wall-top: 216px; }
 .topbar:has(.shelf-quote:not([hidden])) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  row-gap: 2px;
+  row-gap: 32px;
 }
-.shelf-quote { grid-column: 1 / -1; min-width: 0; text-align: center; }
+.shelf-quote {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin-inline: calc(var(--room-width) * .155 - var(--gutter)) calc(var(--room-width) * .126 - var(--gutter));
+  text-align: center;
+}
 .shelf-quote button {
   display: block;
   max-width: 100%;
@@ -167,12 +172,21 @@ main[data-view="shelf"] {
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
-.shelf-quote button span {
+.shelf-quote-text {
   display: -webkit-box;
   max-block-size: 2lh;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
+}
+.shelf-quote-book {
+  display: block;
+  margin-top: 6px;
+  overflow: hidden;
+  color: #6b6259;
+  font: 500 12px/1.4 var(--sans);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .header-actions .header-add { position: relative; margin: 0; color: #2e2b28; background: transparent; }
 .header-add::before { position: absolute; inset: 4px; border: 1px solid #2e2b2838; border-radius: 50%; content: ""; }
@@ -188,8 +202,19 @@ main[data-view="shelf"] {
   isolation: isolate;
 }
 .shelf-scene--room {
-  --wall-trim: max(0px, calc(min(100vw, var(--width)) * .374 - var(--shelf-wall-top, 94px) - env(safe-area-inset-top)));
-  margin-top: calc(-1 * var(--wall-trim));
+  --wall-offset: calc(var(--shelf-wall-top, 94px) + env(safe-area-inset-top) - var(--room-width) * .374);
+  margin-top: min(0px, var(--wall-offset));
+}
+.app:has(.shelf-quote:not([hidden])) .shelf-scene--room { margin-top: var(--wall-offset); }
+.app:has(.shelf-quote:not([hidden])) .shelf-scene--room::before {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 100%;
+  height: max(0px, var(--wall-offset));
+  background: url("assets/reading-room.webp") center top / 100% auto no-repeat;
+  transform: scaleY(-1);
+  pointer-events: none;
+  content: "";
 }
 .shelf-scene > img {
   position: absolute;
@@ -683,9 +708,10 @@ body:has(#sheet[open]) { overflow: hidden; }
 .toast:empty { display: none; }
 @media (max-width: 355px) {
   .topbar { padding-top: calc(16px + env(safe-area-inset-top)); }
-  .app:has(.shelf-quote:not([hidden])) { --shelf-wall-top: 112px; }
+  .app:has(.shelf-quote:not([hidden])) { --shelf-wall-top: 187px; }
+  .topbar:has(.shelf-quote:not([hidden])) { row-gap: 27px; }
   .shelf-quote button { min-height: 30px; }
-  .shelf-quote button span { max-block-size: 1lh; -webkit-line-clamp: 1; }
+  .shelf-quote-text { max-block-size: 1lh; -webkit-line-clamp: 1; }
   .book-gallery { gap: 13px 8px; }
   .book-copy small { font-size: 11px; }
 }

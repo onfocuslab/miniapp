@@ -35,6 +35,21 @@ const initialBooks = [
   },
 ];
 
+const initialQuotes = [
+  {
+    id: "example-old-man-and-the-sea",
+    bookId: "minumsa-old-man-and-the-sea",
+    // 김욱동 옮김, 민음사 https://sibf.minumsa.com/book/노인과-바다/
+    text: "인간은 파멸당할 수는 있을지 몰라도 패배할 수는 없어.",
+  },
+  {
+    id: "example-old-man-and-the-sea-hope",
+    bookId: "minumsa-old-man-and-the-sea",
+    // 민음사 먼슬리 클래식 https://stibee.com/api/v1.0/emails/share/B1GbppqX5EejT2K5D0jPa_H1CEg9cds
+    text: "희망을 버리는 건 어리석은 짓이야, 노인은 생각했다.",
+  },
+];
+
 const previousExampleBooks = [
   {
     "id": "data-intensive",
