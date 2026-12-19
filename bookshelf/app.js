@@ -242,7 +242,7 @@ function renderShelfQuote(show = state.showShelfQuote !== false) {
   const book = quote && bookById(quote.bookId);
   shelfQuote.hidden = !quote;
   shelfQuote.innerHTML = quote
-    ? `<button type="button" data-action="featured-quote" data-id="${html(quote.id)}">
+    ? `<button type="button" data-action="shelf-settings" aria-haspopup="dialog" title="책장 설정">
       <span class="shelf-quote-text">“${html(quote.text.trim())}”</span>
       ${book ? `<span class="shelf-quote-book">『${html(book.title)}』</span>` : ""}
     </button>`
@@ -618,7 +618,10 @@ function statsView() {
   <section class="stats-section" aria-labelledby="category-stats-heading">
     <div class="section-top"><h2 id="category-stats-heading">카테고리별 완독</h2></div>
     ${categoryChart(books)}
-  </section>`;
+  </section>
+  <footer class="stats-footer">
+    <a class="stats-credit" href="https://www.threads.com/@ai_aaabbbccc" target="_blank" rel="noopener" aria-label="Threads @ai_aaabbbccc">@ai_aaabbbccc</a>
+  </footer>`;
 }
 
 function bookDate(date) {
@@ -828,8 +831,9 @@ function editBook(id) {
     <div class="sheet-fields">
     <div class="book-panel" id="book-panel-search" role="tabpanel" aria-labelledby="book-tab-search" ${mode === "search" ? "" : "hidden"}>
     <label for="aladin-item"><span>${localCatalogServer ? "알라딘에서 책 찾기" : "책 찾기"} <span class="optional">(선택)</span></span></label>
-    <div class="import-row"><div class="sheet-search-field">${icon("search")}<input id="aladin-item" type="search" placeholder="${localCatalogServer ? "책 제목 또는 상품 링크" : "책 제목 검색"}" value="${localCatalogServer ? html(book?.aladin) : ""}"></div>
+    <div class="import-row"><div class="sheet-search-field">${icon("search")}<input id="aladin-item" type="search" aria-describedby="book-search-help" placeholder="${localCatalogServer ? "책 제목 또는 상품 링크" : "책 제목 검색"}" value="${localCatalogServer ? html(book?.aladin) : ""}"></div>
       <button class="secondary-button" type="button" data-action="import">찾기</button></div>
+    <p class="field-hint" id="book-search-help">검색이 되지 않는다면 메뉴 &gt; 이 미니앱 신뢰하기 를 눌러주세요</p>
     <p class="field-hint" id="import-feedback" role="status"></p>
     <div id="lookup-results" class="lookup-results book-rows" hidden></div>
     </div>
@@ -1276,11 +1280,6 @@ document.addEventListener("click", event => {
       break;
     case "place-book": placeBookSheet(id); break;
     case "shelf-settings": editShelfSettings(); break;
-    case "featured-quote": {
-      const quote = state.quotes.find(entry => entry.id === id);
-      if (quote) showSheet("저장한 문장", quoteCard(quote, true));
-      break;
-    }
     case "prop":
     case "side":
     case "clear-props": updateDecoration(id, action, value); break;

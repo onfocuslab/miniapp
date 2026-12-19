@@ -496,6 +496,11 @@ main[data-view="shelf"] {
 .category-chart strong { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }
 .category-track { display: block; height: 5px; margin-top: 6px; background: #eee9e2; }
 .category-track span { display: block; width: var(--bar-width); height: 100%; background: #9b8060; }
+.app:has(main[data-view="stats"]), main[data-view="stats"] { display: flex; flex-direction: column; }
+main[data-view="stats"] { flex: 1; }
+.stats-footer { display: flex; justify-content: flex-end; margin-top: auto; padding-top: 20px; }
+.stats-credit { display: inline-flex; align-items: center; min-height: 44px; color: #928f89; font-size: 12px; text-decoration: none; }
+.stats-credit:is(:hover, :focus-visible) { color: #605a51; text-decoration: underline; }
 .quotes-main { margin-top: 16px; }
 .quote-list { display: grid; gap: 13px; }
 .quote-card { border: 1px solid #e4e0da; border-radius: 22px; padding: 9px 17px 8px; }
