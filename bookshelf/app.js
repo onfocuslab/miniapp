@@ -95,7 +95,8 @@ const roomRows = [
 ];
 const roomScene = {
   src: "reading-room.webp", width: 390, height: 844, rows: roomRows,
-  left: 66.79, right: 334.31, padding: 2, cut: 357, ambientCut: 368, step: 103.4, carpet: 724,
+  left: 66.79, right: 334.31, padding: 2, cut: 357, ambientCut: 368, step: 103.4,
+  cropBottom: 744,
   baseboard: { top: 640, height: 8, textureTop: 632 },
 };
 const spareScene = {
@@ -222,8 +223,7 @@ function bookCollection(library, id) {
 function bookById(id) { return bookCollection(state, id).find(book => book.id === id); }
 
 function renderHeader() {
-  const stats = current === "shelf" ? "칸을 누르면 소품을 바꿀 수 있어요"
-    : current === "quotes" ? `${state.quotes.length}개의 문장` : "";
+  const subtitle = current === "quotes" ? `${state.quotes.length}개의 문장` : "";
   if (current === "detail") {
     heading.innerHTML = `<button class="icon-button detail-back" type="button" data-action="back" aria-label="이전 화면">${icon("left")}</button>`;
     actions.innerHTML = `<button class="icon-button detail-edit" type="button" data-action="edit-book" data-id="${selection}" aria-label="책 정보 수정" title="책 정보 수정">${icon("edit")}</button>`;
@@ -234,7 +234,7 @@ function renderHeader() {
       ${Object.entries(pages).map(([view, label]) => `<button type="button" data-action="go" data-view="${view}" ${current === view ? 'aria-current="page"' : ""}>${label}${current === view ? icon("check") : ""}</button>`).join("")}
       ${current === "shelf" ? `<button class="menu-setting" type="button" data-action="levels">책장 단수 ${icon("height")}</button>` : ""}
     </nav>
-    ${stats ? `<p>${stats}</p>` : ""}`;
+    ${subtitle ? `<p>${subtitle}</p>` : ""}`;
   actions.innerHTML = current === "stats" ? "" : current === "quotes"
     ? `<button class="icon-button header-add" type="button" data-action="new-quote" aria-label="문장 추가" title="문장 추가">${icon("plus")}</button>`
     : `<button class="icon-button header-add" type="button" data-action="edit-book" aria-label="책 추가" title="책 추가">${icon("plus")}</button>`;
@@ -325,35 +325,54 @@ function findSlot(id) {
   return lineup()[caseNumber]?.find(slot => slot.id === id);
 }
 
-function pictureBands(scene, levels, height, start) {
+function centerDivider(scene) {
+  const [left, right] = scene.rows[2].divider;
+  const middle = (scene.left + scene.right) / 2;
+  const half = (right - left) / 2;
+  return [middle - half, middle + half];
+}
+
+function pictureBands(scene, levels, height, start, centerAdded = false) {
   const end = start + scene.step;
-  const bands = [[0, start]];
-  // Repeat the front-facing center band for six levels, or skip it for four.
-  for (let count = 4; count < levels; count++) bands.push([start, end]);
-  if (levels === 4 && scene.carpet) {
-    bands.push([end, scene.carpet], [scene.carpet, scene.height, scene.height - scene.carpet + scene.step]);
-  } else {
-    bands.push([end, scene.height]);
+  const bottom = scene.cropBottom ?? scene.height;
+  const bands = [[0, levels === 5 ? bottom : start]];
+  if (levels !== 5) {
+    if (levels === 6) bands.push([start, end], [start, end]);
+    bands.push([end, bottom]);
   }
   let top = 0;
-  return bands.map(([from, to, shown = to - from]) => {
-    const original = to - from;
-    const style = `top:${top / height * 100}%;height:${shown / height * 100}%`;
-    top += shown;
-    return `<div class="scene-band" style="${style}"><img src="assets/${scene.src}" alt="" style="top:${-from / original * 100}%;height:${scene.height / original * 100}%"></div>`;
+  return bands.map(([from, to], index) => {
+    const span = to - from;
+    const style = `top:${top / height * 100}%;height:${span / height * 100}%`;
+    top += span;
+    const vertical = `top:${-from / span * 100}%;height:${scene.height / span * 100}%`;
+    let pieces = "";
+    if (levels === 6 && centerAdded && index === 2) {
+      const source = [scene.left, ...scene.rows[2].divider, scene.right];
+      const target = [scene.left, ...centerDivider(scene), scene.right];
+      // Move the slat with its texture, scaling only the interior panels beside it.
+      pieces = target.slice(0, -1).map((left, part) => {
+        const sourceWidth = source[part + 1] - source[part];
+        const width = target[part + 1] - left;
+        return `<div class="scene-band-piece" style="left:${left / scene.width * 100}%;width:${width / scene.width * 100}%">
+          <img src="assets/${scene.src}" alt="" style="${vertical};left:${-source[part] / sourceWidth * 100}%;width:${scene.width / sourceWidth * 100}%">
+        </div>`;
+      }).join("");
+    }
+    return `<div class="scene-band" style="${style}"><img src="assets/${scene.src}" alt="" ${scene.cropBottom && from === 0 ? 'fetchpriority="high"' : ""} style="${vertical}">${pieces}</div>`;
   }).join("");
 }
 
 function cabinet(slots, caseNumber, levels) {
   const room = caseNumber === 0;
   const scene = room ? roomScene : spareScene;
-  const height = room ? scene.height : scene.height + (levels - 5) * scene.step;
+  const height = (scene.cropBottom ?? scene.height) + (levels - 5) * scene.step;
   const alt = room ? "의자와 벽 액자, 큰 화분이 놓인 원목 책장" : "";
-  const photo = levels === 5
-    ? `<img src="assets/${scene.src}" alt="${alt}" fetchpriority="${room ? "high" : "auto"}">`
+  const photo = levels === 5 && !room
+    ? `<img src="assets/${scene.src}" alt="">`
     : `<div class="scene-background" ${room ? `role="img" aria-label="${alt}"` : 'aria-hidden="true"'}>
-      ${pictureBands(scene, levels, height, scene.ambientCut || scene.cut)}
-      ${room ? `<div class="scene-wood">${pictureBands(scene, levels, height, scene.cut)}</div>` : ""}
+      ${pictureBands(scene, levels, height, scene.ambientCut || scene.cut, !room)}
+      ${room && levels !== 5 ? `<div class="scene-wood">${pictureBands(scene, levels, height, scene.cut, true)}</div>` : ""}
     </div>`;
   // Continue the neighboring wood grain over the white strip inside the bottom cubbies.
   const baseboard = scene.baseboard;
@@ -365,9 +384,10 @@ function cabinet(slots, caseNumber, levels) {
       const rowIndex = Math.floor(slot.position / 2);
       const sourceIndex = slot.index >= 10 ? 2 : Math.floor(slot.index / 2);
       const row = scene.rows[sourceIndex];
+      const divider = slot.index >= 10 ? centerDivider(scene) : row.divider;
       const right = slot.index % 2 === 1;
-      const from = right ? row.divider[1] + scene.padding : scene.left;
-      const to = right ? scene.right : row.divider[0] - scene.padding;
+      const from = right ? divider[1] + scene.padding : scene.left;
+      const to = right ? scene.right : divider[0] - scene.padding;
       const label = cubbyLabel(slot);
       const top = row.y + (rowIndex - sourceIndex) * scene.step;
       const pos = `left:${from / scene.width * 100}%;width:${(to - from) / scene.width * 100}%;top:${top / height * 100}%;height:${(row.floor - row.y) / height * 100}%`;
@@ -517,10 +537,16 @@ function monthlyChart(books, year) {
     if (month >= 1 && month <= 12) months[month - 1]++;
   }
   const max = Math.max(1, ...months);
-  return `<ol class="month-chart" aria-label="${html(year)}년 월별 완독 권수">
+  const points = months.map((count, index) => ({ x: 15 + index * 30, y: 104 - count / max * 78, count }));
+  return `<svg class="month-plot" viewBox="0 0 360 112" aria-hidden="true">
+    <path class="month-grid" d="M0 26H360M0 65H360M0 104H360"/>
+    <polyline class="month-line" points="${points.map(({ x, y }) => `${x},${y}`).join(" ")}"/>
+    ${points.map(({ x, y, count }) => `<circle class="month-dot" cx="${x}" cy="${y}" r="${count ? 3.6 : 2.2}"/>
+      ${count ? `<text class="month-count" x="${x}" y="${y - 9}">${count}</text>` : ""}`).join("")}
+  </svg>
+  <ol class="month-chart" aria-label="${html(year)}년 월별 완독 권수">
     ${months.map((count, index) => `<li>
       <span class="visually-hidden">${index + 1}월 ${count}권</span>
-      <div class="month-track" aria-hidden="true"><span class="month-bar" style="--bar-height:${count / max * 100}%">${count ? `<b>${count}</b>` : ""}</span></div>
       <span class="month-name" aria-hidden="true">${index + 1}월</span>
     </li>`).join("")}
   </ol>${months.some(Boolean) ? "" : '<p class="stats-note">이 해의 완독일 기록이 없어요.</p>'}`;
@@ -563,7 +589,10 @@ function statsView() {
   <section class="stats-section" aria-labelledby="category-stats-heading">
     <div class="section-top"><h2 id="category-stats-heading">카테고리별 완독</h2></div>
     ${categoryChart(books)}
-  </section>`;
+  </section>
+  <footer class="stats-footer">
+    <a class="stats-credit" href="https://www.threads.com/@ai_aaabbbccc" target="_blank" rel="noopener" aria-label="Threads @ai_aaabbbccc">@ai_aaabbbccc</a>
+  </footer>`;
 }
 
 function bookDate(date) {
@@ -657,11 +686,11 @@ function render() {
 function showSheet(title, body, focusSelector = "") {
   if (!sheet.open) sheetOpener = document.activeElement;
   sheetContent.innerHTML = `<div class="sheet-top"><h2 id="sheet-title">${html(title)}</h2>
-    <button class="icon-button" type="button" aria-label="닫기" data-action="close" autofocus>${icon("close")}</button></div>${body}`;
+    <button class="icon-button" type="button" aria-label="닫기" data-action="close" autofocus>${icon("close")}</button></div>
+    <div class="sheet-body">${body}</div>`;
   if (!sheet.open) sheet.showModal();
   const focus = sheetContent.querySelector(focusSelector || "[autofocus]");
   focus?.focus({ preventScroll: true });
-  sheet.scrollTop = 0;
 }
 
 function previewBook(id) {
@@ -743,7 +772,7 @@ function todayDate() {
 }
 
 function bookImageField(name, label) {
-  return `<label class="book-image-field"><span>${label} <span class="optional">선택</span></span>
+  return `<label class="book-image-field"><span>${label} <span class="optional">(선택)</span></span>
     <span class="book-image-picker">
       <input name="${name}" type="file" accept="image/jpeg,image/png,image/webp,image/avif">
       <span class="book-image-caption" aria-hidden="true">${icon("photo")}<span>사진 고르기</span></span>
@@ -754,42 +783,49 @@ function bookImageField(name, label) {
 function editBook(id) {
   const book = bookById(id);
   const mode = book ? "manual" : "search";
-  showSheet(book ? "책 정보 수정" : "책 추가", `<form class="form" data-form="book" data-id="${book?.id || ""}">
+  showSheet(book ? "책 정보 수정" : "책 추가", `<form class="form sheet-form" data-form="book" data-id="${book?.id || ""}">
     <div class="book-tabs" role="tablist" aria-label="책 추가 방법">
       ${[["search","찾기"], ["manual","직접 입력"]].map(([value, label]) =>
         `<button id="book-tab-${value}" type="button" role="tab" aria-controls="book-panel-${value}" aria-selected="${mode === value}" tabindex="${mode === value ? 0 : -1}" data-action="book-mode" data-value="${value}">${label}</button>`).join("")}
     </div>
+    <div class="sheet-fields">
     <div class="book-panel" id="book-panel-search" role="tabpanel" aria-labelledby="book-tab-search" ${mode === "search" ? "" : "hidden"}>
-    <label for="aladin-item">${localCatalogServer ? "알라딘에서 책 찾기" : "책 찾기"} <span class="optional">선택</span></label>
-    <div class="import-row"><input id="aladin-item" type="search" placeholder="${localCatalogServer ? "책 제목 또는 알라딘 상품 링크" : "책 제목 검색"}" value="${localCatalogServer ? html(book?.aladin) : ""}">
+    <label for="aladin-item"><span>${localCatalogServer ? "알라딘에서 책 찾기" : "책 찾기"} <span class="optional">(선택)</span></span></label>
+    <div class="import-row"><div class="sheet-search-field">${icon("search")}<input id="aladin-item" type="search" placeholder="${localCatalogServer ? "책 제목 또는 상품 링크" : "책 제목 검색"}" value="${localCatalogServer ? html(book?.aladin) : ""}"></div>
       <button class="secondary-button" type="button" data-action="import">찾기</button></div>
-    <p class="field-hint" id="import-feedback" role="status">${localCatalogServer ? "제목으로 검색해 판본을 고르면 표지와 책등을 가져와요." : "기본 도서 목록과 Open Library에서 제목을 찾을 수 있어요."}</p>
+    <p class="field-hint" id="import-feedback" role="status"></p>
     <div id="lookup-results" class="lookup-results book-rows" hidden></div>
     </div>
     <div class="book-panel" id="book-panel-manual" role="tabpanel" aria-labelledby="book-tab-manual" ${mode === "manual" ? "" : "hidden"}>
     <input type="hidden" name="aladin" value="${html(book?.aladin)}">
     <p class="field-hint" id="import-confirmation" role="status" hidden></p>
     <label>책 제목<input name="title" required maxlength="120" value="${html(book?.title)}"></label>
-    <label>저자<input name="author" maxlength="100" value="${html(book?.author)}"></label>
     <div class="form-row">
+      <label>저자<input name="author" maxlength="100" value="${html(book?.author)}"></label>
       <label>출판사<input name="publisher" maxlength="80" value="${html(book?.publisher)}"></label>
+    </div>
+    <div class="form-row book-category-row">
+      <label><span>카테고리 <span class="optional">(선택)</span></span><input name="category" list="book-categories" maxlength="40" placeholder="예: 소설" value="${html(bookCategory(book))}"></label>
       <label>전체 쪽수<input name="pages" type="number" min="1" max="99999" value="${book?.pages || ""}"></label>
     </div>
-    <label>카테고리 <span class="optional">선택</span><input name="category" list="book-categories" maxlength="40" placeholder="예: 소설, 에세이" value="${html(bookCategory(book))}"></label>
     <datalist id="book-categories">${categoryNames(state.books).map(name => `<option value="${html(name)}"></option>`).join("")}</datalist>
-    <div class="form-row reading-date-fields">
-      <label>읽기 시작일<input name="startedOn" type="date" value="${html(book ? book.startedOn : todayDate())}"></label>
-      <label>완독일<input name="finishedOn" type="date" value="${html(book?.finishedOn)}"></label>
-    </div>
+    <fieldset class="sheet-field-group">
+      <legend>독서 기간</legend>
+      <div class="form-row reading-date-fields">
+        <label>읽기 시작일<input name="startedOn" type="date" value="${html(book ? book.startedOn : todayDate())}"></label>
+        <label>완독일<input name="finishedOn" type="date" value="${html(book?.finishedOn)}"></label>
+      </div>
+    </fieldset>
     <div class="form-row">
       ${bookImageField("cover", "앞표지 사진")}
       ${bookImageField("spine", "책등 사진")}
     </div>
     <p class="form-error" role="alert" hidden></p>
-    <div class="form-footer">
-      ${book ? `<button class="plain-button danger" type="button" data-action="confirm-book" data-id="${book.id}">책 삭제</button>` : ""}
-      <button class="primary-button" type="submit">${book ? "저장" : "책장에 추가"}</button>
     </div>
+    </div>
+    <div class="form-footer" data-book-footer ${mode === "search" ? "hidden" : ""}>
+      ${book ? `<button class="plain-button danger" type="button" data-action="confirm-book" data-id="${book.id}">책 삭제</button>` : ""}
+      <button class="primary-button" type="submit">${book ? "저장" : "책장에 추가"} ${icon(book ? "check" : "plus")}</button>
     </div>
   </form>`);
 }
@@ -802,6 +838,8 @@ function switchBookMode(form, mode) {
     form.querySelector(`#${tab.getAttribute("aria-controls")}`).hidden = !active;
     if (active) tab.focus({ preventScroll: true });
   });
+  form.querySelector("[data-book-footer]").hidden = mode !== "manual";
+  form.querySelector(".sheet-fields").scrollTop = 0;
 }
 
 function editQuote(id, bookId) {
@@ -812,19 +850,21 @@ function editQuote(id, bookId) {
       <div class="form-footer"><button class="primary-button" type="button" data-action="edit-book">책 추가</button></div>`);
     return;
   }
-  showSheet(quote ? "문장 수정" : "문장 추가", `<form class="form" data-form="quote" data-id="${quote?.id || ""}">
+  showSheet(quote ? "문장 수정" : "문장 추가", `<form class="form sheet-form" data-form="quote" data-id="${quote?.id || ""}">
+    <div class="sheet-fields quote-fields">
     <div class="quote-book-picker">
       <label for="quote-book-search">책</label>
-      <input id="quote-book-search" type="search" role="combobox" aria-autocomplete="list" aria-controls="quote-book-results" aria-expanded="false" placeholder="책 제목이나 저자 검색" autocomplete="off" value="${html(book?.title)}">
+      <div class="sheet-search-field">${icon("search")}<input id="quote-book-search" type="search" role="combobox" aria-autocomplete="list" aria-controls="quote-book-results" aria-expanded="false" placeholder="책 제목이나 저자 검색" autocomplete="off" value="${html(book?.title)}"></div>
       <input type="hidden" name="bookId" value="${html(book?.id)}">
       <div id="quote-book-results" class="quote-book-results" role="listbox" aria-label="추천 도서" hidden></div>
       <p id="quote-book-no-results" class="field-hint" role="status" hidden>검색에 맞는 책이 없어요.</p>
     </div>
     <label><span id="quote-label">문장</span><textarea name="text" aria-labelledby="quote-label" required rows="4" maxlength="1000" placeholder="기억하고 싶은 문장을 적어 보세요.">${html(quote?.text)}</textarea></label>
-    <label><span>쪽수 <span class="optional">선택</span></span><input name="page" type="number" min="1" max="99999" value="${quote?.page || ""}"></label>
+    <label class="quote-page-field"><span>쪽수 <span class="optional">(선택)</span></span><input name="page" type="number" min="1" max="99999" value="${quote?.page || ""}"></label>
     <p class="form-error" role="alert" hidden></p>
+    </div>
     <div class="form-footer">${quote ? `<button class="plain-button danger" type="button" data-action="confirm-quote" data-id="${quote.id}">문장 삭제</button>` : ""}
-      <button class="primary-button" type="submit">저장</button></div>
+      <button class="primary-button" type="submit">저장 ${icon("check")}</button></div>
   </form>`);
 }
 
@@ -1344,7 +1384,7 @@ sheet.addEventListener("click", event => {
   if (bookSearch && !event.target.closest(".quote-book-picker")) toggleQuoteBookResults(bookSearch, false);
   if (event.target !== sheet) return;
   const bounds = sheet.getBoundingClientRect();
-  if (event.clientY < bounds.top || event.clientX < bounds.left || event.clientX > bounds.right) sheet.close();
+  if (event.clientY < bounds.top || event.clientY > bounds.bottom || event.clientX < bounds.left || event.clientX > bounds.right) sheet.close();
 });
 
 sheet.addEventListener("close", () => {
