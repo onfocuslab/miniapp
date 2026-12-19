@@ -2,6 +2,41 @@
 
 const initialBooks = [
   {
+    id: "minumsa-old-man-and-the-sea",
+    title: "노인과 바다",
+    author: "어니스트 헤밍웨이",
+    publisher: "민음사",
+    pub: "2012-01-02",
+    pages: 204,
+    w: 132,
+    h: 225,
+    spineColor: "#ece6dc",
+    spineInk: "#322c28",
+    spineRatio: 0.048,
+    cover: "assets/minumsa-old-man-and-the-sea.webp",
+    spine: "assets/minumsa-old-man-and-the-sea-spine.webp",
+    aladin: "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=14522431",
+  },
+  {
+    id: "minumsa-pride-and-prejudice",
+    title: "오만과 편견",
+    author: "제인 오스틴",
+    publisher: "민음사",
+    pub: "2003-09-20",
+    pages: 560,
+    w: 132,
+    h: 225,
+    spineColor: "#ece6dc",
+    spineInk: "#322c28",
+    spineRatio: 0.113,
+    cover: "assets/minumsa-pride-and-prejudice.webp",
+    spine: "assets/minumsa-pride-and-prejudice-spine.webp",
+    aladin: "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=436838",
+  },
+];
+
+const previousExampleBooks = [
+  {
     "id": "data-intensive",
     "title": "데이터 중심 애플리케이션 설계",
     "author": "마틴 클레프만",
