@@ -505,9 +505,9 @@ function pageSize(view) {
 function pageSizeSelect(view) {
   const selected = pageSize(view);
   const label = view === "library" ? "페이지당 책 수" : "페이지당 문장 수";
-  return `<select class="page-size" data-page-size aria-label="${label}">${pageSizes.map(size =>
+  return `<label class="page-size"><select data-page-size aria-label="${label}">${pageSizes.map(size =>
     `<option value="${size}" ${size === selected ? "selected" : ""}>${size}${pagedLists[view].unit}씩</option>`,
-  ).join("")}</select>`;
+  ).join("")}</select>${icon("down")}</label>`;
 }
 
 function paginate(items, view) {
@@ -518,9 +518,11 @@ function paginate(items, view) {
   const start = (page - 1) * size;
   const controls = total > 1 ? `<nav class="pagination" aria-label="${pages[view]} 페이지">
     <button type="button" class="icon-button" data-action="list-page" data-value="${page - 1}" aria-label="이전 페이지" title="이전 페이지" ${page === 1 ? "disabled" : ""}>${icon("left")}</button>
-    <label><select data-list-page aria-label="페이지 이동">
+    <label class="page-position"><span aria-hidden="true"><strong>${page}</strong> / ${total}</span>
+      <select data-list-page aria-label="페이지 이동">
       ${Array.from({length: total}, (_, index) => `<option value="${index + 1}" ${index + 1 === page ? "selected" : ""}>${index + 1}</option>`).join("")}
-    </select><span aria-hidden="true">/ ${total}</span></label>
+      </select>
+    </label>
     <button type="button" class="icon-button" data-action="list-page" data-value="${page + 1}" aria-label="다음 페이지" title="다음 페이지" ${page === total ? "disabled" : ""}>${icon("right")}</button>
   </nav>` : "";
   return { items: items.slice(start, start + size), controls };

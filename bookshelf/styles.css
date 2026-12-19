@@ -382,7 +382,9 @@ main[data-view="shelf"] {
 .catalog-filters [data-category-filter] { min-width: 0; max-width: 100%; flex: 0 1 auto; padding-left: 0; }
 .catalog-filters #sort { flex: none; }
 .catalog-display { display: flex; flex: none; align-items: center; gap: 6px; margin-inline-start: auto; }
-.list-controls .page-size { flex: none; max-width: none; }
+.page-size { position: relative; display: inline-flex; flex: none; align-items: center; }
+.list-controls .page-size select { appearance: none; max-width: none; padding-inline: 5px 17px; }
+.page-size svg { position: absolute; inset-inline-end: 2px; width: 12px; height: 12px; color: var(--subtle); pointer-events: none; }
 .quote-filters { margin-bottom: 8px; }
 .quote-filters [data-category-filter] { min-width: 0; max-width: 100%; padding-left: 0; }
 .view-switch { display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--soft); }
@@ -396,18 +398,17 @@ main[data-view="shelf"] {
 .pagination {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   width: fit-content;
   margin: 28px auto 0;
-  padding: 3px;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: #faf9f7;
 }
-.pagination .icon-button svg { width: 16px; height: 16px; }
-.pagination .icon-button:not(:disabled):hover { background: var(--soft); }
-.pagination label { display: flex; align-items: center; gap: 5px; padding-inline-end: 8px; color: var(--subtle); font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.pagination select { min-height: 44px; padding-inline: 7px 4px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); font-weight: 600; }
+.pagination .icon-button { color: var(--subtle); }
+.pagination .icon-button svg { width: 14px; height: 14px; }
+.pagination .icon-button:not(:disabled):hover { color: var(--ink); }
+.page-position { position: relative; display: grid; min-height: 44px; min-width: 50px; place-items: center; padding-inline: 4px; color: var(--subtle); font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.page-position strong { color: var(--ink); font-weight: 600; }
+.page-position select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.page-position:has(select:focus-visible) { outline: 2px solid #696d50; outline-offset: 2px; border-radius: 5px; }
 main:is([data-view="library"], [data-view="quotes"]) #results:focus { outline: none; }
 .book-button {
   display: grid;
