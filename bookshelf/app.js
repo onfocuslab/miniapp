@@ -139,9 +139,11 @@ let featuredQuoteId = "";
 let selection = "";
 let detailReturn = "library";
 let query = "";
-let libraryQuery = "";
-let libraryPage = 1;
-const libraryPageSize = 12;
+const pageSizes = [20, 50, 100];
+const pagedLists = {
+  library: { page: 1, query: "", unit: "권" },
+  quotes: { page: 1, query: "", unit: "개" },
+};
 let sort = "new";
 const categoryFilters = { library: "all", quotes: "all" };
 let statsYear = "";
@@ -274,14 +276,15 @@ function renderHeader() {
 function navigate(view, id = "") {
   if (view === "detail" && current !== "detail") detailReturn = current;
   if (view === "shelf" && current !== "shelf" && state.showShelfQuote !== false) pickShelfQuote();
-  if (view === "library" && (current !== "detail" || detailReturn !== "library")) {
-    libraryQuery = "";
-    libraryPage = 1;
+  const list = pagedLists[view];
+  if (list && (current !== "detail" || detailReturn !== view)) {
+    list.query = "";
+    list.page = 1;
   }
   current = view;
   selection = id;
   menuOpen = false;
-  query = view === "library" ? libraryQuery : "";
+  query = list?.query || "";
   render();
   window.scrollTo(0, 0);
   main.focus({ preventScroll: true });
@@ -494,6 +497,35 @@ function matchesCategory(book, view) {
   return selected === "all" || selected === categoryKey(book);
 }
 
+function pageSize(view) {
+  const size = state.pageSizes?.[view];
+  return pageSizes.includes(size) ? size : pageSizes[0];
+}
+
+function pageSizeSelect(view) {
+  const selected = pageSize(view);
+  const label = view === "library" ? "페이지당 책 수" : "페이지당 문장 수";
+  return `<select class="page-size" data-page-size aria-label="${label}">${pageSizes.map(size =>
+    `<option value="${size}" ${size === selected ? "selected" : ""}>${size}${pagedLists[view].unit}씩</option>`,
+  ).join("")}</select>`;
+}
+
+function paginate(items, view) {
+  const list = pagedLists[view];
+  const size = pageSize(view);
+  const total = Math.max(1, Math.ceil(items.length / size));
+  const page = list.page = Math.max(1, Math.min(list.page, total));
+  const start = (page - 1) * size;
+  const controls = total > 1 ? `<nav class="pagination" aria-label="${pages[view]} 페이지">
+    <button type="button" class="icon-button" data-action="list-page" data-value="${page - 1}" aria-label="이전 페이지" title="이전 페이지" ${page === 1 ? "disabled" : ""}>${icon("left")}</button>
+    <label><select data-list-page aria-label="페이지 이동">
+      ${Array.from({length: total}, (_, index) => `<option value="${index + 1}" ${index + 1 === page ? "selected" : ""}>${index + 1}</option>`).join("")}
+    </select><span aria-hidden="true">/ ${total}</span></label>
+    <button type="button" class="icon-button" data-action="list-page" data-value="${page + 1}" aria-label="다음 페이지" title="다음 페이지" ${page === total ? "disabled" : ""}>${icon("right")}</button>
+  </nav>` : "";
+  return { items: items.slice(start, start + size), controls };
+}
+
 function bookResults() {
   const books = state.books.filter(book =>
     matchesCategory(book, "library") && includesQuery(book.title, book.author, book.publisher, bookCategory(book)),
@@ -501,47 +533,48 @@ function bookResults() {
   if (sort === "title") books.sort((a, b) => a.title.localeCompare(b.title, "ko"));
   else if (sort === "author") books.sort((a, b) => a.author.localeCompare(b.author, "ko"));
   else books.reverse();
-  const pageCount = Math.max(1, Math.ceil(books.length / libraryPageSize));
-  libraryPage = Math.max(1, Math.min(libraryPage, pageCount));
+  const page = paginate(books, "library");
   if (!books.length) return `<p class="empty">${query || categoryFilters.library !== "all" ? "조건에 맞는 책이 없어요." : "책을 추가해 첫 독서 기록을 남겨 보세요."}</p>`;
-  const start = (libraryPage - 1) * libraryPageSize;
   const layout = state.layout === "rows" ? "rows" : "gallery";
-  return `<div class="book-${layout}">${books.slice(start, start + libraryPageSize).map(book => `<button type="button" class="book-button" data-action="detail" data-id="${book.id}">
-    ${cover(book)}<span class="book-copy"><strong>${html(book.title)}</strong><small>${html(book.author)}</small>
-      ${layout === "rows" ? `<small class="book-publishing">${html([book.publisher, book.pub?.slice(0, 4)].filter(Boolean).join(" · "))}</small>` : ""}
-      ${bookCategory(book) ? `<small class="book-category">${html(bookCategory(book))}</small>` : ""}
-      ${ratingValues.includes(book.rating) ? `<small class="book-rating-summary">${icon("star")}<span class="visually-hidden">별점 </span>${book.rating}<span class="visually-hidden">점</span></small>` : ""}</span>
-    ${layout === "rows" ? icon("right") : ""}
-  </button>`).join("")}</div>
-  ${pageCount > 1 ? `<nav class="library-pagination" aria-label="읽은 책 목록 페이지">
-    <button type="button" class="secondary-button" data-action="library-page" data-value="${libraryPage - 1}" ${libraryPage === 1 ? "disabled" : ""}>이전</button>
-    <label><select id="library-page" aria-label="페이지 이동">
-      ${Array.from({length: pageCount}, (_, i) => `<option value="${i + 1}" ${i + 1 === libraryPage ? "selected" : ""}>${i + 1}</option>`).join("")}
-    </select><span aria-hidden="true">/ ${pageCount}</span></label>
-    <button type="button" class="secondary-button" data-action="library-page" data-value="${libraryPage + 1}" ${libraryPage === pageCount ? "disabled" : ""}>다음</button>
-  </nav>` : ""}`;
+  return `<div class="book-${layout}">${page.items.map(book => {
+    const publication = layout === "rows" ? [book.publisher, book.pub?.slice(0, 4)].filter(Boolean).join(" · ") : book.publisher;
+    const metadata = [[book.author, ""], [publication, ""], [bookCategory(book), "book-category"]]
+      .filter(([value]) => value)
+      .map(([value, style]) => `<span class="${style}" title="${html(value)}">${html(value)}</span>`)
+      .join('<span class="book-meta-divider" aria-hidden="true">·</span>');
+    return `<button type="button" class="book-button" data-action="detail" data-id="${book.id}">
+      ${cover(book)}<span class="book-copy"><strong>${html(book.title)}</strong>
+        ${metadata ? `<small class="book-meta">${metadata}</small>` : ""}
+        ${ratingValues.includes(book.rating) ? `<small class="book-rating-summary">${icon("star")}<span class="visually-hidden">별점 </span>${book.rating}<span class="visually-hidden">점</span></small>` : ""}</span>
+      ${layout === "rows" ? icon("right") : ""}
+    </button>`;
+  }).join("")}</div>${page.controls}`;
 }
 
-function showLibraryPage(page) {
-  libraryPage = page;
+function updateListResults(page = 1, moveFocus = false) {
+  pagedLists[current].page = page;
   const results = main.querySelector("#results");
-  results.innerHTML = bookResults();
-  window.scrollTo(0, 0);
-  results.focus({ preventScroll: true });
+  results.innerHTML = current === "library" ? bookResults() : quoteResults();
+  if (moveFocus) {
+    window.scrollTo(0, 0);
+    results.focus({ preventScroll: true });
+  }
 }
 
 function libraryView() {
   return `${searchBox("제목, 저자, 출판사 검색")}
-    <div class="list-controls">
+    <div class="list-controls library-controls">
       <div class="catalog-filters">${categoryFilter(state.books, "library")}
         <select id="sort" aria-label="도서 정렬">
         ${[["new","최신순"],["title","제목순"],["author","저자순"]].map(([value, label]) =>
           `<option value="${value}" ${sort === value ? "selected" : ""}>${label}</option>`).join("")}
         </select>
       </div>
-      <div class="view-switch catalog-switch" role="group" aria-label="도서 보기 방식">
-        <button type="button" data-action="layout" data-value="covers" aria-label="표지" title="표지 보기" aria-pressed="${state.layout !== "rows"}">${icon("grid")}</button>
-        <button type="button" data-action="layout" data-value="rows" aria-label="목록" title="목록 보기" aria-pressed="${state.layout === "rows"}">${icon("list")}</button>
+      <div class="catalog-display">${pageSizeSelect("library")}
+        <div class="view-switch catalog-switch" role="group" aria-label="도서 보기 방식">
+          <button type="button" data-action="layout" data-value="covers" aria-label="표지" title="표지 보기" aria-pressed="${state.layout !== "rows"}">${icon("grid")}</button>
+          <button type="button" data-action="layout" data-value="rows" aria-label="목록" title="목록 보기" aria-pressed="${state.layout === "rows"}">${icon("list")}</button>
+        </div>
       </div>
     </div>
     <div id="results" tabindex="-1">${bookResults()}</div>`;
@@ -572,17 +605,18 @@ function quoteResults() {
     const book = bookById(quote.bookId);
     return matchesCategory(book, "quotes") && includesQuery(quote.text, book?.title, book?.author, bookCategory(book));
   });
+  const page = paginate(quotes, "quotes");
   if (!quotes.length) return query || categoryFilters.quotes !== "all" ? '<p class="empty">조건에 맞는 문장이 없어요.</p>' : `<div class="quote-empty">
     ${icon("bookmark")}<h2>아직 저장한 문장이 없어요</h2><p>책을 열어 마음에 남은 문장을 적어 보세요.</p>
     <button class="primary-button" type="button" data-action="go" data-view="library">읽은 책 보기</button>
   </div>`;
-  return `<div class="quote-list">${quotes.map(quote => quoteCard(quote, true)).join("")}</div>`;
+  return `<div class="quote-list">${page.items.map(quote => quoteCard(quote, true)).join("")}</div>${page.controls}`;
 }
 
 function quotesView() {
   return `${searchBox("문장, 책 제목, 저자로 찾기")}
-    ${state.quotes.length ? `<div class="list-controls quote-filters">${categoryFilter(state.quotes.map(quote => bookById(quote.bookId)), "quotes")}</div>` : ""}
-    <div id="results" class="quotes-main">${quoteResults()}</div>`;
+    ${state.quotes.length ? `<div class="list-controls quote-filters">${categoryFilter(state.quotes.map(quote => bookById(quote.bookId)), "quotes")}${pageSizeSelect("quotes")}</div>` : ""}
+    <div id="results" class="quotes-main" tabindex="-1">${quoteResults()}</div>`;
 }
 
 function completedBooks() {
@@ -1488,7 +1522,7 @@ document.addEventListener("click", event => {
     }
     case "go": navigate(view); break;
     case "back": navigate(detailReturn); break;
-    case "library-page": showLibraryPage(Number(value)); break;
+    case "list-page": updateListResults(Number(value), true); break;
     case "layout":
       if (commit(next => { next.layout = value; })) {
         render();
@@ -1560,22 +1594,26 @@ main.addEventListener("input", event => {
   }
   if (!event.target.matches("[data-search]")) return;
   query = event.target.value;
-  if (current === "library") {
-    libraryQuery = query;
-    libraryPage = 1;
-  }
-  main.querySelector("#results").innerHTML = current === "library" ? bookResults() : quoteResults();
+  pagedLists[current].query = query;
+  updateListResults();
 });
 
 main.addEventListener("change", event => {
   if (event.target.matches("[data-category-filter]")) {
     categoryFilters[current] = event.target.value;
-    if (current === "library") libraryPage = 1;
-    main.querySelector("#results").innerHTML = current === "library" ? bookResults() : quoteResults();
+    updateListResults();
     return;
   }
-  if (event.target.id === "library-page") {
-    showLibraryPage(Number(event.target.value));
+  if (event.target.matches("[data-list-page]")) {
+    updateListResults(Number(event.target.value), true);
+    return;
+  }
+  if (event.target.matches("[data-page-size]")) {
+    const size = Number(event.target.value);
+    if (pageSizes.includes(size) && commit(next => {
+      next.pageSizes = { ...next.pageSizes, [current]: size };
+    })) updateListResults();
+    else event.target.value = pageSize(current);
     return;
   }
   if (event.target.id === "stats-year") {
@@ -1594,8 +1632,7 @@ main.addEventListener("change", event => {
   }
   if (event.target.id !== "sort") return;
   sort = event.target.value;
-  libraryPage = 1;
-  main.querySelector("#results").innerHTML = bookResults();
+  updateListResults();
 });
 
 main.addEventListener("submit", event => {
