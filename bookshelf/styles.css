@@ -2,6 +2,7 @@
 @font-face { font-family: Pretendard; src: url("assets/pretendard-500.woff2") format("woff2"); font-weight: 500; font-display: swap; }
 @font-face { font-family: Pretendard; src: url("assets/pretendard-600.woff2") format("woff2"); font-weight: 600; font-display: swap; }
 @font-face { font-family: Pretendard; src: url("assets/pretendard-700.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Nanum Myeongjo"; src: url("assets/nanum-myeongjo-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 
 :root {
   color-scheme: light;
@@ -145,6 +146,34 @@ main[data-view="shelf"] {
   background: transparent;
   color: #2e2b28;
 }
+.app:has(.shelf-quote:not([hidden])) { --shelf-wall-top: 130px; }
+.topbar:has(.shelf-quote:not([hidden])) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  row-gap: 2px;
+}
+.shelf-quote { grid-column: 1 / -1; min-width: 0; text-align: center; }
+.shelf-quote button {
+  display: block;
+  max-width: 100%;
+  min-height: 34px;
+  margin-inline: auto;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #51473e;
+  font: 400 clamp(14px, 4.3vw, 17px)/1.45 "Nanum Myeongjo", AppleMyungjo, "Noto Serif KR", serif;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.shelf-quote button span {
+  display: -webkit-box;
+  max-block-size: 2lh;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
 .header-actions .header-add { position: relative; margin: 0; color: #2e2b28; background: transparent; }
 .header-add::before { position: absolute; inset: 4px; border: 1px solid #2e2b2838; border-radius: 50%; content: ""; }
 .header-add:hover::before { background: #fff5; }
@@ -159,7 +188,7 @@ main[data-view="shelf"] {
   isolation: isolate;
 }
 .shelf-scene--room {
-  --wall-trim: max(0px, calc(min(100vw, var(--width)) * .374 - 94px - env(safe-area-inset-top)));
+  --wall-trim: max(0px, calc(min(100vw, var(--width)) * .374 - var(--shelf-wall-top, 94px) - env(safe-area-inset-top)));
   margin-top: calc(-1 * var(--wall-trim));
 }
 .shelf-scene > img {
@@ -442,11 +471,6 @@ main[data-view="shelf"] {
 .category-chart strong { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }
 .category-track { display: block; height: 5px; margin-top: 6px; background: #eee9e2; }
 .category-track span { display: block; width: var(--bar-width); height: 100%; background: #9b8060; }
-.app:has(main[data-view="stats"]), main[data-view="stats"] { display: flex; flex-direction: column; }
-main[data-view="stats"] { flex: 1; }
-.stats-footer { display: flex; justify-content: flex-end; margin-top: auto; padding-top: 20px; }
-.stats-credit { display: inline-flex; align-items: center; min-height: 44px; color: #928f89; font-size: 12px; text-decoration: none; }
-.stats-credit:is(:hover, :focus-visible) { color: #605a51; text-decoration: underline; }
 .quotes-main { margin-top: 16px; }
 .quote-list { display: grid; gap: 13px; }
 .quote-card { border: 1px solid #e4e0da; border-radius: 22px; padding: 9px 17px 8px; }
@@ -535,8 +559,8 @@ body:has(#sheet[open]) { overflow: hidden; }
 .sheet-form .import-row .secondary-button { border-radius: 10px; border-color: #dcd3c4; background: #eee8dd; color: #4c453b; }
 #import-feedback:empty { position: absolute; }
 .sheet-form .book-category-row { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
-.sheet-field-group { min-width: 0; margin: 2px 0 0; padding: 0; border: 0; }
-.sheet-field-group legend { display: block; width: 100%; margin-bottom: 8px; padding: 8px 0 0; border-top: 1px solid #ece5d9; color: #534b3f; font-size: 14px; font-weight: 600; }
+.sheet-field-group { min-inline-size: 0; margin-top: 2px; }
+.sheet-field-heading { margin-bottom: 8px; padding-top: 8px; border-top: 1px solid #ece5d9; color: #534b3f; font-size: 14px; font-weight: 600; }
 .book-image-field { min-width: 0; }
 .book-image-picker { position: relative; display: block; min-width: 0; }
 .book-image-picker input[type="file"] { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
@@ -548,8 +572,16 @@ body:has(#sheet[open]) { overflow: hidden; }
 .book-image-picker:has(:focus-visible) .book-image-caption { outline: 2px solid #696d50; outline-offset: 3px; }
 .form textarea { resize: vertical; }
 .form-row { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
-.reading-date-fields { grid-template-columns: minmax(0, 1fr); }
-.reading-date-fields input { min-inline-size: 0; }
+.reading-date-fields, .reading-date-fields label { grid-template-columns: minmax(0, 1fr); min-inline-size: 0; }
+.reading-date-fields input[type="date"] {
+  display: block;
+  inline-size: 100%;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  appearance: none;
+  text-align: start;
+}
+.reading-date-fields input::-webkit-date-and-time-value { min-inline-size: 0; margin: 0; text-align: start; }
 .form-footer { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 5px; }
 .sheet-form > .form-footer { flex: none; margin: 0; padding: 10px var(--gutter) 13px; border-top: 1px solid #ede6db; background: #fffefa; }
 .sheet-form > .form-footer .primary-button { flex: 1; min-height: 46px; justify-content: center; border-radius: 12px; background: #414f3e; }
@@ -570,11 +602,39 @@ body:has(#sheet[open]) { overflow: hidden; }
 .decoration-segment button[aria-pressed="true"] { color: #fff; border-color: var(--accent); background: var(--accent); }
 .cubby-summary { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 9px 0 12px; }
 .cubby-summary output { color: var(--subtle); font-size: 13px; }
-.shelf-level-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 4px; border: 0; border-radius: 11px; background: var(--soft); }
+.shelf-level-field { min-width: 0; margin: 0; padding: 0; border: 0; }
+.shelf-level-field legend { margin-bottom: 8px; padding: 0; color: #534b3f; font-size: 14px; font-weight: 600; }
+.shelf-level-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 11px; background: var(--soft); }
 .shelf-level-options label { position: relative; cursor: pointer; }
 .shelf-level-options label span { display: grid; place-items: center; min-height: 42px; border-radius: 8px; color: var(--subtle); font-weight: 500; }
 .shelf-level-options input:checked + span { background: white; color: var(--ink); font-weight: 700; box-shadow: 0 1px 3px #30291b1c; }
 .shelf-level-options input:focus-visible + span { outline: 2px solid #696d50; outline-offset: 1px; }
+.shelf-settings input.visually-hidden { width: 1px; min-height: 0; padding: 0; border: 0; }
+.shelf-settings .shelf-quote-setting {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  border-bottom: 1px solid #ece5d9;
+  color: #534b3f;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.switch-track {
+  display: flex;
+  flex: 0 0 40px;
+  align-items: center;
+  height: 24px;
+  padding: 3px;
+  border-radius: 99px;
+  background: #ded9d0;
+}
+.switch-track::after { width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px #30291b22; content: ""; }
+.shelf-quote-setting input:checked + .switch-track { justify-content: end; background: #53634e; }
+.shelf-quote-setting input:focus-visible + .switch-track { outline: 2px solid #696d50; outline-offset: 3px; }
 .lookup-results { display: grid; max-height: 225px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
 .lookup-results button { grid-template-columns: 33px minmax(0, 1fr) 16px; padding: 7px 9px; }
 .lookup-results button img { width: 30px; height: 44px; object-fit: cover; background: var(--soft); border-radius: 2px; }
@@ -622,6 +682,9 @@ body:has(#sheet[open]) { overflow: hidden; }
 .toast:empty { display: none; }
 @media (max-width: 355px) {
   .topbar { padding-top: calc(16px + env(safe-area-inset-top)); }
+  .app:has(.shelf-quote:not([hidden])) { --shelf-wall-top: 112px; }
+  .shelf-quote button { min-height: 30px; }
+  .shelf-quote button span { max-block-size: 1lh; -webkit-line-clamp: 1; }
   .book-gallery { gap: 13px 8px; }
   .book-copy small { font-size: 11px; }
 }

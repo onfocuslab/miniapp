@@ -14,7 +14,7 @@ const icons = {
   star: '<path d="M12 3.2l2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
   close: '<path d="m6 6 12 12M18 6 6 18"/>',
   edit: '<path d="m5 15 10-10a2.1 2.1 0 0 1 3 3L8 18l-4 1zM13.5 6.5l4 4"/>',
-  height: '<path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4"/>',
+  settings: '<path d="M4 7h5m4 0h7M4 17h9m4 0h3"/><circle cx="11" cy="7" r="2"/><circle cx="15" cy="17" r="2"/>',
   photo: '<rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.3"/><path d="m5 16 4-4 3 3 3-4 4 5"/>',
 };
 const pages = { shelf: "내 책장", library: "읽은 책 목록", quotes: "저장한 문장", stats: "통계" };
@@ -131,11 +131,13 @@ const localCatalogServer = location.hostname === "127.0.0.1" && location.port ==
 const main = document.querySelector("#main");
 const heading = document.querySelector("#heading");
 const actions = document.querySelector("#header-actions");
+const shelfQuote = document.querySelector("#shelf-quote");
 const sheet = document.querySelector("#sheet");
 const sheetContent = document.querySelector("#sheet-content");
 const toast = document.querySelector("#toast");
 let state = getState();
 let current = "shelf";
+let featuredQuoteId = "";
 let selection = "";
 let detailReturn = "library";
 let query = "";
@@ -222,7 +224,26 @@ function bookCollection(library, id) {
 
 function bookById(id) { return bookCollection(state, id).find(book => book.id === id); }
 
+function pickShelfQuote() {
+  const alternatives = state.quotes.filter(quote => quote.id !== featuredQuoteId);
+  const choices = alternatives.length ? alternatives : state.quotes;
+  const quote = choices[Math.floor(Math.random() * choices.length)];
+  featuredQuoteId = quote?.id || "";
+  return quote;
+}
+
+function renderShelfQuote(show = state.showShelfQuote !== false) {
+  const quote = current === "shelf" && show
+    ? state.quotes.find(entry => entry.id === featuredQuoteId) || pickShelfQuote()
+    : null;
+  shelfQuote.hidden = !quote;
+  shelfQuote.innerHTML = quote
+    ? `<button type="button" data-action="featured-quote" data-id="${html(quote.id)}"><span>“${html(quote.text.trim())}”</span></button>`
+    : "";
+}
+
 function renderHeader() {
+  renderShelfQuote();
   const subtitle = current === "quotes" ? `${state.quotes.length}개의 문장` : "";
   if (current === "detail") {
     heading.innerHTML = `<button class="icon-button detail-back" type="button" data-action="back" aria-label="이전 화면">${icon("left")}</button>`;
@@ -232,7 +253,7 @@ function renderHeader() {
   heading.innerHTML = `<h1><button class="menu-trigger" type="button" data-action="menu" aria-controls="page-menu" aria-expanded="${menuOpen}">${current === "library" ? "읽은 책" : pages[current]}${icon("down")}</button></h1>
     <nav class="menu" id="page-menu" aria-label="화면 이동" ${menuOpen ? "" : "hidden"}>
       ${Object.entries(pages).map(([view, label]) => `<button type="button" data-action="go" data-view="${view}" ${current === view ? 'aria-current="page"' : ""}>${label}${current === view ? icon("check") : ""}</button>`).join("")}
-      ${current === "shelf" ? `<button class="menu-setting" type="button" data-action="levels">책장 단수 ${icon("height")}</button>` : ""}
+      ${current === "shelf" ? `<button class="menu-setting" type="button" data-action="shelf-settings">책장 설정 ${icon("settings")}</button>` : ""}
     </nav>
     ${subtitle ? `<p>${subtitle}</p>` : ""}`;
   actions.innerHTML = current === "stats" ? "" : current === "quotes"
@@ -242,6 +263,7 @@ function renderHeader() {
 
 function navigate(view, id = "") {
   if (view === "detail" && current !== "detail") detailReturn = current;
+  if (view === "shelf" && current !== "shelf" && state.showShelfQuote !== false) pickShelfQuote();
   current = view;
   selection = id;
   menuOpen = false;
@@ -589,10 +611,7 @@ function statsView() {
   <section class="stats-section" aria-labelledby="category-stats-heading">
     <div class="section-top"><h2 id="category-stats-heading">카테고리별 완독</h2></div>
     ${categoryChart(books)}
-  </section>
-  <footer class="stats-footer">
-    <a class="stats-credit" href="https://www.threads.com/@ai_aaabbbccc" target="_blank" rel="noopener" aria-label="Threads @ai_aaabbbccc">@ai_aaabbbccc</a>
-  </footer>`;
+  </section>`;
 }
 
 function bookDate(date) {
@@ -753,14 +772,20 @@ function savePlacement(form) {
   decorationSheet(id);
 }
 
-function editShelfLevels() {
+function editShelfSettings() {
   const currentLevels = shelfLevelCount();
-  showSheet("책장 단수", `<form class="form" data-form="levels">
-    <fieldset class="shelf-level-options">
-      <legend class="visually-hidden">책장 단수 선택</legend>
-      ${shelfLevels.map(levels => `<label><input class="visually-hidden" type="radio" name="levels" value="${levels}" ${levels === currentLevels ? "checked" : ""}><span>${levels}단</span></label>`).join("")}
+  showSheet("책장 설정", `<form class="form shelf-settings" data-form="shelf-settings">
+    <fieldset class="shelf-level-field">
+      <legend>책장 단수</legend>
+      <div class="shelf-level-options">
+        ${shelfLevels.map(levels => `<label><input class="visually-hidden" type="radio" name="levels" value="${levels}" ${levels === currentLevels ? "checked" : ""}><span>${levels}단</span></label>`).join("")}
+      </div>
     </fieldset>
-    <p class="field-hint">가운데 단을 조절해요. 책은 남은 칸에 자동으로 배치돼요.</p>
+    <label class="shelf-quote-setting">
+      <span>저장한 문장 표시</span>
+      <input class="visually-hidden" type="checkbox" role="switch" name="showQuote" ${state.showShelfQuote !== false ? "checked" : ""}>
+      <span class="switch-track" aria-hidden="true"></span>
+    </label>
     <p class="form-error" role="alert" hidden></p>
     <div class="form-footer"><button class="primary-button" type="submit">저장</button></div>
   </form>`);
@@ -809,13 +834,13 @@ function editBook(id) {
       <label>전체 쪽수<input name="pages" type="number" min="1" max="99999" value="${book?.pages || ""}"></label>
     </div>
     <datalist id="book-categories">${categoryNames(state.books).map(name => `<option value="${html(name)}"></option>`).join("")}</datalist>
-    <fieldset class="sheet-field-group">
-      <legend>독서 기간</legend>
+    <div class="sheet-field-group" role="group" aria-labelledby="reading-period-label">
+      <p class="sheet-field-heading" id="reading-period-label">독서 기간</p>
       <div class="form-row reading-date-fields">
         <label>읽기 시작일<input name="startedOn" type="date" value="${html(book ? book.startedOn : todayDate())}"></label>
         <label>완독일<input name="finishedOn" type="date" value="${html(book?.finishedOn)}"></label>
       </div>
-    </fieldset>
+    </div>
     <div class="form-row">
       ${bookImageField("cover", "앞표지 사진")}
       ${bookImageField("spine", "책등 사진")}
@@ -1231,7 +1256,12 @@ document.addEventListener("click", event => {
       decorationSheet(id, `[data-action="prop-category"][data-value="${value}"]`);
       break;
     case "place-book": placeBookSheet(id); break;
-    case "levels": editShelfLevels(); break;
+    case "shelf-settings": editShelfSettings(); break;
+    case "featured-quote": {
+      const quote = state.quotes.find(entry => entry.id === id);
+      if (quote) showSheet("저장한 문장", quoteCard(quote, true));
+      break;
+    }
     case "prop":
     case "side":
     case "clear-props": updateDecoration(id, action, value); break;
@@ -1321,9 +1351,12 @@ sheet.addEventListener("submit", async event => {
       case "book": await saveBook(form); break;
       case "quote": saveQuote(form); break;
       case "place": savePlacement(form); break;
-      case "levels": {
+      case "shelf-settings": {
         const levels = Number(form.elements.levels.value);
-        if (shelfLevels.includes(levels) && commit(next => { next.levels = levels; })) sheet.close();
+        if (shelfLevels.includes(levels) && commit(next => {
+          next.levels = levels;
+          next.showShelfQuote = form.elements.showQuote.checked;
+        })) sheet.close();
         break;
       }
     }
@@ -1348,14 +1381,15 @@ sheet.addEventListener("input", event => {
   if (event.target.id === "quote-book-search") {
     event.target.form.elements.bookId.value = "";
     suggestQuoteBooks(event.target);
-    return;
-  }
-  if (event.target.matches('.shelf-level-options [name="levels"]')) {
-    main.innerHTML = shelfView(Number(event.target.value));
   }
 });
 
 sheet.addEventListener("change", event => {
+  if (event.target.form?.dataset.form === "shelf-settings") {
+    if (event.target.name === "levels") main.innerHTML = shelfView(Number(event.target.value));
+    if (event.target.name === "showQuote") renderShelfQuote(event.target.checked);
+    return;
+  }
   if (!event.target.matches('.book-image-picker input[type="file"]')) return;
   const filename = event.target.files[0]?.name;
   const caption = event.target.nextElementSibling.querySelector("span");
@@ -1389,9 +1423,13 @@ sheet.addEventListener("click", event => {
 
 sheet.addEventListener("close", () => {
   if (sheet.open) return;
-  if (current === "shelf" && sheet.querySelector('form[data-form="levels"]')) main.innerHTML = shelfView();
+  if (current === "shelf" && sheet.querySelector('form[data-form="shelf-settings"]')) {
+    main.innerHTML = shelfView();
+    renderShelfQuote();
+  }
   sheetContent.replaceChildren();
-  if (sheetOpener?.isConnected) sheetOpener.focus({ preventScroll: true });
+  if (sheetOpener?.isConnected && !sheetOpener.closest("[hidden]")) sheetOpener.focus({ preventScroll: true });
+  else if (sheetOpener?.matches('[data-action="shelf-settings"]')) heading.querySelector(".menu-trigger")?.focus({ preventScroll: true });
   else main.focus({ preventScroll: true });
 });
 
