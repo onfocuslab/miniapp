@@ -11,13 +11,15 @@ const icons = {
   grid: '<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/>',
   shelf: '<path d="M3 20h18M5 20V5h4v15M9 7h4v13m1 0 2.5-14 4 1-2.3 13"/>',
   bookmark: '<path d="M6 20V5a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v15l-6-4z"/>',
+  star: '<path d="M12 3.2l2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
   close: '<path d="m6 6 12 12M18 6 6 18"/>',
   edit: '<path d="m5 15 10-10a2.1 2.1 0 0 1 3 3L8 18l-4 1zM13.5 6.5l4 4"/>',
   height: '<path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4"/>',
   photo: '<rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.3"/><path d="m5 16 4-4 3 3 3-4 4 5"/>',
 };
-const pages = { shelf: "내 책장", library: "읽은 책 목록", quotes: "저장한 문장" };
+const pages = { shelf: "내 책장", library: "읽은 책 목록", quotes: "저장한 문장", stats: "통계" };
 const shelfLevels = [4, 5, 6];
+const ratingValues = [1, 2, 3, 4, 5];
 const propCategories = {
   all: "전체",
   plants: "식물·화병",
@@ -137,6 +139,8 @@ let selection = "";
 let detailReturn = "library";
 let query = "";
 let sort = "new";
+const categoryFilters = { library: "all", quotes: "all" };
+let statsYear = "";
 let menuOpen = false;
 let propCategory = "all";
 let sheetOpener;
@@ -164,7 +168,7 @@ function replaceExamples(saved) {
   const retired = saved.books.filter(book => previousExampleIds.has(book.id));
   const withRecords = retired.filter(book =>
     quotedBooks.has(book.id)
-    || ["startedOn", "finishedOn", "readPages"].some(field => Object.hasOwn(book, field)),
+    || ["startedOn", "finishedOn", "readPages", "rating"].some(field => Object.hasOwn(book, field)),
   );
   if (withRecords.length) saved.archivedExamples = withRecords;
   saved.books = saved.books.filter(book => !previousExampleIds.has(book.id));
@@ -231,7 +235,7 @@ function renderHeader() {
       ${current === "shelf" ? `<button class="menu-setting" type="button" data-action="levels">책장 단수 ${icon("height")}</button>` : ""}
     </nav>
     ${stats ? `<p>${stats}</p>` : ""}`;
-  actions.innerHTML = current === "quotes"
+  actions.innerHTML = current === "stats" ? "" : current === "quotes"
     ? `<button class="icon-button header-add" type="button" data-action="new-quote" aria-label="문장 추가" title="문장 추가">${icon("plus")}</button>`
     : `<button class="icon-button header-add" type="button" data-action="edit-book" aria-label="책 추가" title="책 추가">${icon("plus")}</button>`;
 }
@@ -401,16 +405,47 @@ function includesQuery(...fields) {
   return fields.filter(Boolean).join(" ").toLocaleLowerCase("ko").includes(needle);
 }
 
+function bookCategory(book) {
+  return book?.category?.trim() || "";
+}
+
+function categoryNames(books) {
+  return [...new Set(books.map(bookCategory).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ko"));
+}
+
+function categoryKey(book) {
+  const name = bookCategory(book);
+  return name ? `category:${name}` : "uncategorized";
+}
+
+function categoryFilter(books, view) {
+  const options = [["all", "전체 카테고리"], ...categoryNames(books).map(name => [`category:${name}`, name])];
+  if (books.some(book => !bookCategory(book))) options.push(["uncategorized", "카테고리 미지정"]);
+  if (!options.some(([key]) => key === categoryFilters[view])) categoryFilters[view] = "all";
+  return `<select data-category-filter aria-label="카테고리 필터">${options.map(([key, name]) =>
+    `<option value="${html(key)}" ${key === categoryFilters[view] ? "selected" : ""}>${html(name)}</option>`,
+  ).join("")}</select>`;
+}
+
+function matchesCategory(book, view) {
+  const selected = categoryFilters[view];
+  return selected === "all" || selected === categoryKey(book);
+}
+
 function bookResults() {
-  const books = state.books.filter(book => includesQuery(book.title, book.author, book.publisher));
+  const books = state.books.filter(book =>
+    matchesCategory(book, "library") && includesQuery(book.title, book.author, book.publisher, bookCategory(book)),
+  );
   if (sort === "title") books.sort((a, b) => a.title.localeCompare(b.title, "ko"));
   else if (sort === "author") books.sort((a, b) => a.author.localeCompare(b.author, "ko"));
   else books.reverse();
-  if (!books.length) return `<p class="empty">${query ? "검색 결과가 없어요." : "책을 추가해 첫 독서 기록을 남겨 보세요."}</p>`;
+  if (!books.length) return `<p class="empty">${query || categoryFilters.library !== "all" ? "조건에 맞는 책이 없어요." : "책을 추가해 첫 독서 기록을 남겨 보세요."}</p>`;
   const layout = state.layout === "rows" ? "rows" : "gallery";
   return `<div class="book-${layout}">${books.map(book => `<button type="button" class="book-button" data-action="detail" data-id="${book.id}">
     ${cover(book)}<span class="book-copy"><strong>${html(book.title)}</strong><small>${html(book.author)}</small>
-      ${layout === "rows" ? `<small class="book-publishing">${html([book.publisher, book.pub?.slice(0, 4)].filter(Boolean).join(" · "))}</small>` : ""}</span>
+      ${layout === "rows" ? `<small class="book-publishing">${html([book.publisher, book.pub?.slice(0, 4)].filter(Boolean).join(" · "))}</small>` : ""}
+      ${bookCategory(book) ? `<small class="book-category">${html(bookCategory(book))}</small>` : ""}
+      ${ratingValues.includes(book.rating) ? `<small class="book-rating-summary">${icon("star")}<span class="visually-hidden">별점 </span>${book.rating}<span class="visually-hidden">점</span></small>` : ""}</span>
     ${layout === "rows" ? icon("right") : ""}
   </button>`).join("")}</div>`;
 }
@@ -418,10 +453,12 @@ function bookResults() {
 function libraryView() {
   return `${searchBox("제목, 저자, 출판사 검색")}
     <div class="list-controls">
-      <select id="sort" aria-label="도서 정렬">
+      <div class="catalog-filters">${categoryFilter(state.books, "library")}
+        <select id="sort" aria-label="도서 정렬">
         ${[["new","최신순"],["title","제목순"],["author","저자순"]].map(([value, label]) =>
           `<option value="${value}" ${sort === value ? "selected" : ""}>${label}</option>`).join("")}
-      </select>
+        </select>
+      </div>
       <div class="view-switch catalog-switch" role="group" aria-label="도서 보기 방식">
         <button type="button" data-action="layout" data-value="covers" aria-label="표지" title="표지 보기" aria-pressed="${state.layout !== "rows"}">${icon("grid")}</button>
         <button type="button" data-action="layout" data-value="rows" aria-label="목록" title="목록 보기" aria-pressed="${state.layout === "rows"}">${icon("list")}</button>
@@ -453,13 +490,80 @@ function quoteCard(quote, showBook) {
 function quoteResults() {
   const quotes = state.quotes.filter(quote => {
     const book = bookById(quote.bookId);
-    return includesQuery(quote.text, book?.title, book?.author);
+    return matchesCategory(book, "quotes") && includesQuery(quote.text, book?.title, book?.author, bookCategory(book));
   });
-  if (!quotes.length) return query ? '<p class="empty">검색 결과가 없어요.</p>' : `<div class="quote-empty">
+  if (!quotes.length) return query || categoryFilters.quotes !== "all" ? '<p class="empty">조건에 맞는 문장이 없어요.</p>' : `<div class="quote-empty">
     ${icon("bookmark")}<h2>아직 저장한 문장이 없어요</h2><p>책을 열어 마음에 남은 문장을 적어 보세요.</p>
     <button class="primary-button" type="button" data-action="go" data-view="library">읽은 책 보기</button>
   </div>`;
   return `<div class="quote-list">${quotes.map(quote => quoteCard(quote, true)).join("")}</div>`;
+}
+
+function quotesView() {
+  return `${searchBox("문장, 책 제목, 저자로 찾기")}
+    ${state.quotes.length ? `<div class="list-controls quote-filters">${categoryFilter(state.quotes.map(quote => bookById(quote.bookId)), "quotes")}</div>` : ""}
+    <div id="results" class="quotes-main">${quoteResults()}</div>`;
+}
+
+function completedBooks() {
+  return state.books.filter(book => book.finishedOn || (book.pages > 0 && pagesRead(book) >= book.pages));
+}
+
+function monthlyChart(books, year) {
+  const months = Array(12).fill(0);
+  for (const book of books) {
+    if (book.finishedOn?.slice(0, 4) !== year) continue;
+    const month = Number(book.finishedOn.slice(5, 7));
+    if (month >= 1 && month <= 12) months[month - 1]++;
+  }
+  const max = Math.max(1, ...months);
+  return `<ol class="month-chart" aria-label="${html(year)}년 월별 완독 권수">
+    ${months.map((count, index) => `<li>
+      <span class="visually-hidden">${index + 1}월 ${count}권</span>
+      <div class="month-track" aria-hidden="true"><span class="month-bar" style="--bar-height:${count / max * 100}%">${count ? `<b>${count}</b>` : ""}</span></div>
+      <span class="month-name" aria-hidden="true">${index + 1}월</span>
+    </li>`).join("")}
+  </ol>${months.some(Boolean) ? "" : '<p class="stats-note">이 해의 완독일 기록이 없어요.</p>'}`;
+}
+
+function categoryChart(books) {
+  if (!books.length) return '<p class="stats-note">첫 완독을 기록하면 카테고리별로 모아 볼 수 있어요.</p>';
+  const groups = new Map();
+  for (const book of books) {
+    const name = bookCategory(book);
+    groups.set(name, (groups.get(name) || 0) + 1);
+  }
+  const sorted = [...groups].sort(([a, first], [b, second]) => second - first || Number(!a) - Number(!b) || a.localeCompare(b, "ko"));
+  const max = sorted[0][1];
+  return `<ul class="category-chart">
+    ${sorted.map(([name, count]) => `<li>
+      <div><span>${html(name || "카테고리 미지정")}</span><strong>${count.toLocaleString("ko-KR")}권</strong></div>
+      <span class="category-track" aria-hidden="true"><span style="--bar-width:${count / max * 100}%"></span></span>
+    </li>`).join("")}
+  </ul>`;
+}
+
+function statsView() {
+  const books = completedBooks();
+  const thisYear = todayDate().slice(0, 4);
+  const years = [...new Set([thisYear, ...books.flatMap(book => book.finishedOn ? [book.finishedOn.slice(0, 4)] : [])])].sort().reverse();
+  if (!years.includes(statsYear)) statsYear = thisYear;
+  const undated = books.filter(book => !book.finishedOn).length;
+  return `<dl class="stats-totals">
+    <div><dt>기록한 책</dt><dd>${state.books.length.toLocaleString("ko-KR")}<span>권</span></dd></div>
+    <div><dt>완독한 책</dt><dd>${books.length.toLocaleString("ko-KR")}<span>권</span></dd></div>
+  </dl>
+  <section class="stats-section" aria-labelledby="monthly-heading">
+    <div class="section-top"><h2 id="monthly-heading">월별 완독</h2>
+      <select id="stats-year" aria-label="통계 연도">${years.map(year => `<option value="${html(year)}" ${year === statsYear ? "selected" : ""}>${html(year)}년</option>`).join("")}</select>
+    </div>
+    <div id="monthly-chart">${monthlyChart(books, statsYear)}</div>
+    ${undated ? `<p class="stats-note">완독일 미기록 ${undated.toLocaleString("ko-KR")}권</p>` : ""}
+  </section>
+  <section class="stats-section" aria-labelledby="category-stats-heading">
+    <div class="section-top"><h2 id="category-stats-heading">카테고리별 완독</h2></div>
+    ${categoryChart(books)}
+  </section>`;
 }
 
 function bookDate(date) {
@@ -470,14 +574,40 @@ function readingStatus(read, total) {
   return read === total ? "완독했어요" : read > 0 ? "읽는 중" : "읽기 전";
 }
 
+function pagesRead(book) {
+  return book.readPages ?? book.pages ?? 0;
+}
+
+function ratingLabel(rating) {
+  return ratingValues.includes(rating) ? `${rating} / 5` : "미평가";
+}
+
+function bookRating(book) {
+  return `<section class="detail-rating" aria-labelledby="rating-heading">
+    <div class="section-top"><h2 id="rating-heading">내 별점</h2>
+      <button class="plain-button rating-clear" type="button" data-action="clear-rating" ${ratingValues.includes(book.rating) ? "" : "hidden"}>별점 지우기</button>
+    </div>
+    <div class="rating-control">
+      <fieldset class="rating-stars">
+        <legend class="visually-hidden">별점 선택</legend>
+        ${ratingValues.map(value => `<label class="rating-star">
+          <input type="radio" class="visually-hidden" name="rating" value="${value}" aria-label="${value}점" ${value === book.rating ? "checked" : ""}>
+          ${icon("star")}
+        </label>`).join("")}
+      </fieldset>
+      <output class="rating-score">${ratingLabel(book.rating)}</output>
+    </div>
+  </section>`;
+}
+
 function detailView() {
   const book = bookById(selection);
   if (!book) return '<p class="empty">이 책을 찾을 수 없어요.</p>';
   const quotes = state.quotes.filter(quote => quote.bookId === book.id);
   const pages = Number(book.pages) || 0;
-  const read = Math.min(pages, Math.max(0, book.readPages ?? pages));
+  const read = Math.min(pages, Math.max(0, pagesRead(book)));
   const percent = pages ? Math.round(read / pages * 100) : 0;
-  const publication = [book.publisher, book.pub?.slice(0, 4)].filter(Boolean).join(" · ");
+  const publication = [book.publisher, book.pub?.slice(0, 4), bookCategory(book)].filter(Boolean).join(" · ");
   const facts = [
     ["출간일", book.pub?.replaceAll("-", ". ")], ["쪽수", pages ? `${pages.toLocaleString("ko-KR")}쪽` : ""],
     ["판형", book.w && book.h ? `${book.w}×${book.h} mm` : ""],
@@ -497,6 +627,7 @@ function detailView() {
     <div><dt>읽기 시작</dt><dd data-reading-start>${bookDate(book.startedOn)}</dd></div>
     <div><dt>완독</dt><dd data-reading-finish>${bookDate(book.finishedOn)}</dd></div>
   </dl>
+  ${bookRating(book)}
   <section class="detail-quotes" aria-labelledby="detail-quote-heading">
     <div class="section-top"><h2 id="detail-quote-heading">인상적인 문장</h2><span>${quotes.length}개</span></div>
     ${quotes.length ? `<div class="quote-list">${quotes.map(quote => quoteCard(quote, false)).join("")}</div>` : ""}
@@ -518,7 +649,8 @@ function render() {
     shelf: shelfView,
     library: libraryView,
     detail: detailView,
-    quotes: () => `${searchBox("문장, 책 제목, 저자로 찾기")}<div id="results" class="quotes-main">${quoteResults()}</div>`,
+    quotes: quotesView,
+    stats: statsView,
   }[current]();
 }
 
@@ -643,6 +775,8 @@ function editBook(id) {
       <label>출판사<input name="publisher" maxlength="80" value="${html(book?.publisher)}"></label>
       <label>전체 쪽수<input name="pages" type="number" min="1" max="99999" value="${book?.pages || ""}"></label>
     </div>
+    <label>카테고리 <span class="optional">선택</span><input name="category" list="book-categories" maxlength="40" placeholder="예: 소설, 에세이" value="${html(bookCategory(book))}"></label>
+    <datalist id="book-categories">${categoryNames(state.books).map(name => `<option value="${html(name)}"></option>`).join("")}</datalist>
     <div class="form-row reading-date-fields">
       <label>읽기 시작일<input name="startedOn" type="date" value="${html(book ? book.startedOn : todayDate())}"></label>
       <label>완독일<input name="finishedOn" type="date" value="${html(book?.finishedOn)}"></label>
@@ -900,14 +1034,14 @@ async function saveBook(form) {
   const pages = Number(values.get("pages")) || 0;
   let readPages = existing?.readPages;
   if (finishedOn && (finishedOn !== existing?.finishedOn || pages !== existing?.pages)) readPages = pages;
-  else if (!existing && startedOn) readPages = 0;
+  else if (!existing) readPages = 0;
   else if (typeof readPages === "number" && pages) readPages = Math.min(pages, readPages);
   const spineColors = [["#465d58","#fff4df"],["#aa654f","#fff2e3"],["#514457","#fff3e6"],["#e6c487","#342b20"]];
   const [spineColor, spineInk] = spineColors[state.books.length % spineColors.length];
   const book = {
     ...existing,
     id, title, author: values.get("author").trim(), publisher: values.get("publisher").trim(),
-    pages, readPages, startedOn, finishedOn,
+    pages, readPages, startedOn, finishedOn, category: values.get("category").trim(),
     pub: imported?.pub || existing?.pub || "",
     cover: coverFile?.src || imported?.cover || existing?.cover || "",
     spine: spineFile?.src || (imported ? imported.spine : existing?.spine) || "",
@@ -962,7 +1096,7 @@ function saveProgress(section, value) {
   if (!commit(next => {
     const book = bookCollection(next, selection).find(item => item.id === selection);
     if (!book) return;
-    const previous = book.readPages ?? book.pages;
+    const previous = pagesRead(book);
     const startedOn = book.startedOn || (previous === 0 && readPages > 0 && !book.finishedOn ? date : "");
     const newlyFinished = previous < book.pages && readPages === book.pages && (!startedOn || startedOn <= date);
     book.readPages = readPages;
@@ -970,12 +1104,31 @@ function saveProgress(section, value) {
     book.finishedOn = book.finishedOn || (newlyFinished ? date : "");
   })) {
     const book = bookById(selection);
-    showProgress(section, book.readPages ?? book.pages);
+    showProgress(section, pagesRead(book));
     return;
   }
   const book = bookById(selection);
   main.querySelector("[data-reading-start]").innerHTML = bookDate(book.startedOn);
   main.querySelector("[data-reading-finish]").innerHTML = bookDate(book.finishedOn);
+}
+
+function saveRating(rating) {
+  if (!bookById(selection) || (rating !== 0 && !ratingValues.includes(rating))) return;
+  const saved = commit(next => {
+    const book = bookCollection(next, selection).find(item => item.id === selection);
+    if (book) {
+      if (rating) book.rating = rating;
+      else delete book.rating;
+    }
+  });
+  const section = main.querySelector(".detail-rating");
+  const currentRating = bookById(selection)?.rating;
+  section.querySelectorAll('input[name="rating"]').forEach(input => {
+    input.checked = Number(input.value) === currentRating;
+  });
+  section.querySelector(".rating-score").value = ratingLabel(currentRating);
+  section.querySelector(".rating-clear").hidden = !ratingValues.includes(currentRating);
+  if (saved && rating === 0) section.querySelector('input[name="rating"]').focus({ preventScroll: true });
 }
 
 function updateDecoration(id, action, value) {
@@ -1025,6 +1178,7 @@ document.addEventListener("click", event => {
       navigate("detail", id);
       break;
     case "edit-book": editBook(id); break;
+    case "clear-rating": saveRating(0); break;
     case "book-mode": switchBookMode(button.closest("form"), value); break;
     case "import": importBook(button); break;
     case "import-result": importBook(button, id); break;
@@ -1085,6 +1239,20 @@ main.addEventListener("input", event => {
 });
 
 main.addEventListener("change", event => {
+  if (event.target.matches("[data-category-filter]")) {
+    categoryFilters[current] = event.target.value;
+    main.querySelector("#results").innerHTML = current === "library" ? bookResults() : quoteResults();
+    return;
+  }
+  if (event.target.id === "stats-year") {
+    statsYear = event.target.value;
+    main.querySelector("#monthly-chart").innerHTML = monthlyChart(completedBooks(), statsYear);
+    return;
+  }
+  if (event.target.matches('.rating-stars input[name="rating"]')) {
+    saveRating(Number(event.target.value));
+    return;
+  }
   const progress = event.target.closest(".detail-progress");
   if (progress) {
     saveProgress(progress, event.target.value);
